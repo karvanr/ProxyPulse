@@ -1,0 +1,72 @@
+{
+    "log": {
+        "disabled": true,
+        "level": "error"
+    },
+    "dns": {
+        "servers": [
+            {
+                "tag": "proxy-dns",
+                "address": "udp://1.1.1.1",
+                "detour": "proxy"
+            },
+            {
+                "tag": "direct-dns",
+                "address": "local"
+            }
+        ],
+        "rules": [
+            {
+                "outbound": [
+                    "any"
+                ],
+                "server": "direct-dns"
+            }
+        ],
+        "final": "proxy-dns",
+        "strategy": "ipv4_only",
+        "independent_cache": true
+    },
+    "inbounds": [
+        {
+            "type": "socks",
+            "tag": "socks-in",
+            "listen": "127.0.0.1",
+            "listen_port": 10812
+        }
+    ],
+    "outbounds": [
+        {
+            "type": "trojan",
+            "tag": "proxy",
+            "server": "trojan.example.com",
+            "server_port": 443,
+            "password": "myTrojanSecretPassword",
+            "tls": {
+                "enabled": true,
+                "server_name": "trojan.example.com",
+                "alpn": [
+                    "h2",
+                    "http/1.1"
+                ],
+                "utls": {
+                    "enabled": true,
+                    "fingerprint": "firefox"
+                }
+            }
+        },
+        {
+            "type": "direct",
+            "tag": "direct"
+        }
+    ],
+    "route": {
+        "final": "proxy",
+        "rules": [
+            {
+                "action": "resolve",
+                "strategy": "ipv4_only"
+            }
+        ]
+    }
+}

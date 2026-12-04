@@ -1,0 +1,75 @@
+{
+    "log": {
+        "disabled": true,
+        "level": "error"
+    },
+    "dns": {
+        "servers": [
+            {
+                "tag": "proxy-dns",
+                "address": "udp://1.1.1.1",
+                "detour": "proxy"
+            },
+            {
+                "tag": "direct-dns",
+                "address": "local"
+            }
+        ],
+        "rules": [
+            {
+                "outbound": [
+                    "any"
+                ],
+                "server": "direct-dns"
+            }
+        ],
+        "final": "proxy-dns",
+        "strategy": "ipv4_only",
+        "independent_cache": true
+    },
+    "inbounds": [
+        {
+            "type": "socks",
+            "tag": "socks-in",
+            "listen": "127.0.0.1",
+            "listen_port": 10809
+        }
+    ],
+    "outbounds": [
+        {
+            "type": "vless",
+            "tag": "proxy",
+            "server": "reality.example.com",
+            "server_port": 443,
+            "uuid": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            "flow": "xtls-rprx-vision",
+            "packet_encoding": "xudp",
+            "tls": {
+                "enabled": true,
+                "server_name": "www.microsoft.com",
+                "utls": {
+                    "enabled": true,
+                    "fingerprint": "chrome"
+                },
+                "reality": {
+                    "enabled": true,
+                    "public_key": "b85ON5F9d15U201ZGHPyZzfkHuE3BpLBLlgbu1OVYHU",
+                    "short_id": "a1b2c3d4"
+                }
+            }
+        },
+        {
+            "type": "direct",
+            "tag": "direct"
+        }
+    ],
+    "route": {
+        "final": "proxy",
+        "rules": [
+            {
+                "action": "resolve",
+                "strategy": "ipv4_only"
+            }
+        ]
+    }
+}

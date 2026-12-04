@@ -1,0 +1,602 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="en">
+    <string name="app_name" translatable="false">ProxyPulse</string>
+    <string name="locale_qualifier_tag">en</string>
+    <string name="language_option_system" translatable="false">System default</string>
+    <string name="language_native_fa" translatable="false">فارسی</string>
+    <string name="language_native_en" translatable="false">English</string>
+    <string name="language_native_ar" translatable="false">العربية</string>
+    <string name="language_native_ckb" translatable="false">کوردی (سۆرانی)</string>
+    <string name="language_native_kmr" translatable="false">Kurdî (Kurmancî)</string>
+
+    <string name="relative_just_now">Just now</string>
+    <string name="relative_one_minute_ago">%1$s minute ago</string>
+    <string name="relative_one_hour_ago">%1$s hour ago</string>
+    <string name="relative_one_day_ago">%1$s day ago</string>
+    <plurals name="relative_minutes_ago">
+        <item quantity="one">%1$s minute ago</item>
+        <item quantity="other">%1$s minutes ago</item>
+    </plurals>
+    <plurals name="relative_hours_ago">
+        <item quantity="one">%1$s hour ago</item>
+        <item quantity="other">%1$s hours ago</item>
+    </plurals>
+    <plurals name="relative_days_ago">
+        <item quantity="one">%1$s day ago</item>
+        <item quantity="other">%1$s days ago</item>
+    </plurals>
+
+    <!-- VPN Service, Notification & Quick Settings Tile -->
+    <string name="vpn_notification_channel_name">VPN Connection</string>
+    <string name="vpn_notification_channel_desc">Shows active tunnel status and quick disconnect controls</string>
+    <string name="vpn_state_connecting">Connecting to %1$s…</string>
+    <string name="vpn_state_connected">Connected: %1$s</string>
+    <string name="vpn_state_switching">Switching to %1$s…</string>
+    <string name="vpn_state_kill_switch_holding">Kill switch active — traffic blocked</string>
+    <string name="vpn_state_disconnected">Disconnected</string>
+    <string name="vpn_state_error_core_unavailable">sing-box core unavailable</string>
+    <string name="vpn_state_error_permission">VPN permission required</string>
+    <string name="vpn_notification_traffic_stats">↑ %1$s  ↓ %2$s</string>
+    <string name="vpn_action_connect">Connect</string>
+    <string name="vpn_action_disconnect">Disconnect</string>
+    <string name="vpn_action_switch_best">Switch Server</string>
+    <string name="qs_tile_label" translatable="false">ProxyPulse VPN</string>
+    <string name="qs_tile_subtitle_connected">%1$s</string>
+    <string name="qs_tile_subtitle_connecting">Connecting…</string>
+    <string name="qs_tile_subtitle_switching">Switching…</string>
+    <string name="qs_tile_subtitle_disconnected">Tap to connect</string>
+    <string name="qs_tile_subtitle_kill_switch">Kill switch active</string>
+    <string name="qs_tile_no_server_hint">No enabled server</string>
+
+    <!-- Navigation & Shared -->
+    <string name="nav_home">Home</string>
+    <string name="nav_servers">Server Management</string>
+    <string name="nav_sources">Sources</string>
+    <string name="nav_testing">Testing</string>
+    <string name="nav_settings">Settings</string>
+
+    <string name="common_cancel">Cancel</string>
+    <string name="common_save">Save</string>
+    <string name="common_delete">Delete</string>
+    <string name="common_add">Add</string>
+    <string name="common_close">Close</string>
+    <string name="common_back">Back</string>
+    <string name="common_clear">Clear</string>
+    <string name="common_enabled">Enabled</string>
+    <string name="common_disabled">Disabled</string>
+    <string name="common_unknown">Unknown</string>
+    <string name="common_mbps">%1$s Mbps</string>
+
+    <string name="risk_public_tls">Encrypted TLS</string>
+    <string name="risk_insecure_tls">Insecure TLS</string>
+    <string name="risk_unencrypted">Unencrypted</string>
+
+    <string name="vpn_error_permission">VPN permission was denied or revoked</string>
+    <string name="vpn_error_core">sing-box core library is unavailable</string>
+    <string name="vpn_error_config_invalid">Selected server configuration is invalid or unsupported</string>
+    <string name="vpn_error_start_failed">Failed to start VPN tunnel</string>
+    <string name="vpn_error_tun_open">Failed to open system TUN interface</string>
+    <string name="vpn_error_no_valid_config">No enabled server available to connect</string>
+
+    <string name="test_err_dns">DNS lookup failed</string>
+    <string name="test_err_tcp_timeout">TCP connection timed out</string>
+    <string name="test_err_tcp_refused">Connection refused</string>
+    <string name="test_err_tls">TLS handshake failed</string>
+    <string name="test_err_config_invalid">Invalid proxy configuration</string>
+    <string name="test_err_core_start">Core startup failed</string>
+    <string name="test_err_http_probe">HTTP 204 probe failed</string>
+    <string name="test_err_http_status">Unexpected HTTP status</string>
+    <string name="test_err_speed">Speed test failed</string>
+    <string name="test_err_no_network">No network connection</string>
+    <string name="test_err_core_unavailable">Core unavailable</string>
+    <string name="test_err_cancelled">Cancelled</string>
+
+    <string name="col_err_invalid_location">Invalid source URL or channel</string>
+    <string name="col_err_cleartext_http">Cleartext HTTP is blocked; use HTTPS</string>
+    <string name="col_err_too_many_redirects">Too many redirects</string>
+    <string name="col_err_http_status">HTTP error %1$s</string>
+    <string name="col_err_timeout">Network timeout</string>
+    <string name="col_err_network_io">Network error: %1$s</string>
+    <string name="col_err_payload_too_large">Response exceeded size limit</string>
+    <string name="col_err_empty_payload">No content returned</string>
+    <string name="col_err_file_read">Could not read selected file</string>
+    <string name="col_err_cancelled">Collection cancelled</string>
+
+    <!-- Home / Dashboard -->
+    <string name="home_title">Dashboard</string>
+    <string name="home_status_connected">Protected &amp; Connected</string>
+    <string name="home_status_connecting">Establishing Tunnel…</string>
+    <string name="home_status_switching">Switching Server…</string>
+    <string name="home_status_disconnected">Not Connected</string>
+    <string name="home_status_error">Connection Issue</string>
+    <string name="home_status_kill_switch">Kill Switch Blocking Traffic</string>
+    <string name="home_connect">Connect</string>
+    <string name="home_disconnect">Disconnect</string>
+    <string name="home_tap_to_connect">Tap to connect</string>
+    <string name="home_tap_to_disconnect">Tap to disconnect</string>
+    <string name="home_upload_speed">Upload</string>
+    <string name="home_download_speed">Download</string>
+    <string name="home_total_uploaded">Total Up</string>
+    <string name="home_total_downloaded">Total Down</string>
+    <string name="home_duration">Duration</string>
+    <string name="home_tunnel_health">Tunnel Health</string>
+    <string name="home_selected_server">Selected Server</string>
+    <string name="home_no_server_selected">No server available yet</string>
+    <string name="home_no_servers_hint">Add a subscription, Telegram channel, or paste proxy links in Sources to get started.</string>
+    <string name="home_go_to_sources">Open Sources</string>
+    <string name="home_switch_best">Switch to Best</string>
+    <string name="home_browse_servers">All Servers</string>
+    <string name="home_connection_mode">Connection Profile</string>
+    <string name="home_mode_auto_best">Auto Best Server</string>
+    <string name="home_mode_manual">Manual Selection</string>
+    <string name="home_mode_use_auto_best">Use Auto Best</string>
+    <string name="home_auto_switch_on">Auto-Switch On</string>
+    <string name="home_auto_switch_off">Auto-Switch Off</string>
+    <string name="home_kill_switch_on">Kill Switch On</string>
+    <string name="home_kill_switch_off">Kill Switch Off</string>
+    <string name="home_dns_leak_guard">DNS Leak Guard</string>
+    <string name="home_health_idle">Standby</string>
+    <string name="home_health_monitoring">Monitoring…</string>
+    <string name="home_health_healthy">Healthy</string>
+    <string name="home_health_degraded">Degraded (%1$s)</string>
+    <string name="home_health_unavailable_split">Bypassed by Split Tunnel</string>
+    <string name="home_core_ready">%1$s ready</string>
+    <string name="home_core_unavailable">%1$s unavailable</string>
+    <string name="home_pool_summary">%1$s healthy / %2$s total</string>
+
+    <!-- Servers & Server Detail -->
+    <string name="servers_title">Servers</string>
+    <string name="servers_search_hint">Search name, host, country, protocol…</string>
+    <string name="servers_clear_failed">Clear Failed</string>
+    <string name="servers_empty_title">No Servers Imported</string>
+    <string name="servers_empty_subtitle">Sync a source or paste proxy URIs in Sources to build your server list.</string>
+    <string name="servers_no_matches">No servers match your current filters.</string>
+    <string name="servers_filter_all">All</string>
+    <string name="servers_filter_healthy">Healthy</string>
+    <string name="servers_filter_favorites">Favorites</string>
+    <string name="servers_filter_enabled">Enabled</string>
+    <string name="servers_filter_all_protocols">All Protocols</string>
+    <string name="servers_sort_label">Sort</string>
+    <string name="servers_sort_health">Health</string>
+    <string name="servers_sort_latency">Latency</string>
+    <string name="servers_sort_country">Country</string>
+    <string name="servers_sort_protocol">Protocol</string>
+    <string name="servers_active_badge">Active</string>
+    <string name="servers_preferred_badge">Selected</string>
+    <string name="servers_connect_action">Connect</string>
+    <string name="servers_disconnect_action">Disconnect</string>
+    <string name="servers_favorite_cd">Toggle favorite</string>
+    <string name="servers_details_cd">Server details</string>
+    <string name="servers_more_cd">More actions</string>
+    <string name="servers_edit_remark">Rename Server</string>
+    <string name="servers_remark_label">Display Name</string>
+    <string name="servers_delete_confirm_title">Delete Server?</string>
+    <string name="servers_delete_confirm_body">Remove \"%1$s\" from your saved servers?</string>
+    <string name="servers_dead_cleared">Removed %1$s failed server(s)</string>
+    <string name="servers_health_score">Health %1$s%%</string>
+    <string name="servers_untested">Untested</string>
+    <string name="servers_failures_count">%1$s fails</string>
+    <string name="servers_disabled_tag">Disabled</string>
+
+    <string name="server_detail_title">Server Details</string>
+    <string name="server_detail_endpoint">Endpoint</string>
+    <string name="server_detail_transport">Transport &amp; Security</string>
+    <string name="server_detail_tls_sni">SNI / Host</string>
+    <string name="server_detail_alpn">ALPN</string>
+    <string name="server_detail_source">Source</string>
+    <string name="server_detail_discovered">Discovered</string>
+    <string name="server_detail_last_tested">Last Tested</string>
+    <string name="server_detail_copy_uri">Copy URI</string>
+    <string name="server_detail_copied">Configuration URI copied</string>
+    <string name="server_detail_set_preferred">Select on Dashboard</string>
+    <string name="server_detail_enable_in_pool">Include in Testing &amp; Auto-Switch</string>
+    <string name="server_detail_history_title">Recent Test History</string>
+    <string name="server_detail_history_empty">No test records yet for this server.</string>
+    <string name="server_detail_not_found">Server not found</string>
+    <string name="server_detail_stage_1">Stage 1: TCP/TLS</string>
+    <string name="server_detail_stage_2">Stage 2: Proxy HTTP</string>
+    <string name="server_detail_stage_3">Stage 3: Speed Test</string>
+
+    <!-- Sources -->
+    <string name="sources_title">Sources</string>
+    <string name="sources_add_source">Add Source</string>
+    <string name="sources_import_manual">Import</string>
+    <string name="sources_refresh_all">Sync All</string>
+    <string name="sources_stop_refresh">Stop</string>
+    <string name="sources_empty_title">No Sources Configured</string>
+    <string name="sources_empty_subtitle">Add a Telegram channel or subscription URL, or import proxy URIs manually.</string>
+    <string name="source_type_telegram">Telegram Channel</string>
+    <string name="source_type_subscription">Subscription URL</string>
+    <string name="source_type_raw">Raw URL</string>
+    <string name="source_type_backend">Custom Backend</string>
+    <string name="source_type_manual">Manual Import</string>
+    <string name="sources_configs_found">%1$s configs</string>
+    <string name="sources_last_updated">Updated %1$s</string>
+    <string name="sources_never_updated">Never synced</string>
+    <string name="sources_refresh_one_cd">Sync source</string>
+    <string name="sources_edit_cd">Edit Telegram settings</string>
+    <string name="sources_delete_cd">Delete source</string>
+    <string name="sources_progress_status">Syncing %1$s / %2$s: %3$s</string>
+    <string name="sources_add_dialog_title">Add Source</string>
+    <string name="sources_edit_dialog_title">Edit Telegram Source</string>
+    <string name="sources_channel_label">Telegram Channel</string>
+    <string name="sources_channel_hint">@channel or https://t.me/s/channel</string>
+    <string name="sources_url_label">HTTPS URL</string>
+    <string name="sources_url_hint">https://example.com/subscription</string>
+    <string name="sources_name_optional_label">Label (optional)</string>
+    <string name="sources_max_pages_label">Max pages (1–20)</string>
+    <string name="sources_recent_limit_label">Recent messages limit</string>
+    <string name="sources_manual_import_title">Manual Import</string>
+    <string name="sources_paste_uris_tab">Paste URIs</string>
+    <string name="sources_qr_payload_tab">QR Payload</string>
+    <string name="sources_import_file_btn">Pick File</string>
+    <string name="sources_paste_uris_hint">Paste vless://, vmess://, trojan://, ss://, hysteria2://, tuic:// links or base64 bundle…</string>
+    <string name="sources_qr_payload_hint">Paste decoded QR URI or subscription URL…</string>
+    <string name="sources_paste_from_clipboard">Paste Clipboard</string>
+    <string name="sources_import_action">Import Now</string>
+    <string name="sources_fb_added">Added source: %1$s</string>
+    <string name="sources_fb_duplicate">Already exists: %1$s</string>
+    <string name="sources_fb_invalid_input">Invalid channel or URL format</string>
+    <string name="sources_fb_cleartext_blocked">Cleartext HTTP URLs are blocked; use HTTPS</string>
+    <string name="sources_fb_single_done">%1$s: +%2$s new, %3$s duplicates</string>
+    <string name="sources_fb_batch_done">Sync complete: +%1$s new from %2$s/%3$s sources</string>
+    <string name="sources_fb_manual_done">Imported %1$s new (%2$s duplicates, %3$s invalid)</string>
+    <string name="sources_fb_sub_detected">Detected subscription URL — add as a URL source to sync</string>
+    <string name="sources_delete_confirm_title">Delete Source?</string>
+    <string name="sources_delete_confirm_body">Remove source \"%1$s\"?</string>
+
+    <!-- Testing -->
+    <string name="testing_title">Connectivity Testing</string>
+    <string name="testing_start">Start Test</string>
+    <string name="testing_stop">Stop Test</string>
+    <string name="testing_connect_best">Connect Best</string>
+    <string name="testing_speed_test_toggle">Run Stage 3 Download Speed Test</string>
+    <string name="testing_stage_baseline">Checking baseline internet &amp; core…</string>
+    <string name="testing_stage_1">Stage 1: Fast TCP/TLS filter</string>
+    <string name="testing_stage_2">Stage 2: Real proxy HTTP 204 probe</string>
+    <string name="testing_stage_3">Stage 3: Download throughput test</string>
+    <string name="testing_stage_done">Testing Complete</string>
+    <string name="testing_stat_tested">Tested</string>
+    <string name="testing_stat_available">Available</string>
+    <string name="testing_stat_failed">Failed</string>
+    <string name="testing_abort_no_network">Aborted: No internet connection detected</string>
+    <string name="testing_abort_no_core">Aborted: sing-box core unavailable</string>
+    <string name="testing_abort_no_configs">Aborted: No enabled servers to test</string>
+    <string name="testing_abort_outage_guard" formatted="false">Outage guard triggered (&lt; 5% passed); failures were not counted</string>
+    <string name="testing_summary_banner">%1$s tested • %2$s passed • %3$s auto-removed</string>
+    <string name="testing_filter_all">All</string>
+    <string name="testing_filter_passed">Passed</string>
+    <string name="testing_filter_failed">Failed</string>
+    <string name="testing_filter_speed">Speed Tested</string>
+    <string name="testing_sort_health">Health</string>
+    <string name="testing_sort_latency">Latency</string>
+    <string name="testing_sort_speed">Speed</string>
+    <string name="testing_sort_recent">Recent</string>
+    <string name="testing_empty_title">No Test Results Yet</string>
+    <string name="testing_empty_subtitle">Start a multi-stage connectivity test to benchmark latency, health scores, and download speed.</string>
+    <string name="testing_status_available">Available</string>
+    <string name="testing_status_failed">Failed</string>
+    <string name="testing_status_untested">Untested</string>
+    <string name="testing_connect_node">Connect</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_sec_appearance">Language &amp; Appearance</string>
+    <string name="settings_sec_vpn">VPN Behavior</string>
+    <string name="settings_sec_dns_routing">DNS &amp; Routing</string>
+    <string name="settings_sec_testing_sync">Testing &amp; Background Sync</string>
+    <string name="settings_sec_notifications">Notifications</string>
+    <string name="settings_sec_data_cache">Data &amp; Cache Management</string>
+    <string name="settings_sec_about">About</string>
+
+    <string name="settings_language">Language</string>
+    <string name="settings_numerals">Numerals</string>
+    <string name="settings_numerals_auto">Automatic</string>
+    <string name="settings_numerals_western">Western (0–9)</string>
+    <string name="settings_numerals_local">Local Script</string>
+    <string name="settings_calendar">Calendar</string>
+    <string name="settings_calendar_auto">Automatic</string>
+    <string name="settings_calendar_jalali">Jalali (Solar)</string>
+    <string name="settings_calendar_gregorian">Gregorian</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_theme_system">System</string>
+    <string name="settings_theme_light">Light</string>
+    <string name="settings_theme_dark">Dark</string>
+    <string name="settings_dynamic_color">Dynamic Color</string>
+    <string name="settings_dynamic_color_desc">Match system wallpaper colors on Android 12+</string>
+
+    <string name="settings_kill_switch">Kill Switch</string>
+    <string name="settings_kill_switch_desc">Block unencrypted traffic if tunnel drops or switches</string>
+    <string name="settings_auto_switch">Auto-Switch Server</string>
+    <string name="settings_auto_switch_desc">Automatically switch when active tunnel becomes degraded</string>
+
+    <string name="settings_dns_config">DNS Configuration</string>
+    <string name="settings_primary_dns">Primary DNS</string>
+    <string name="settings_fallback_dns">Fallback DNS</string>
+    <string name="settings_dns_leak_prevention">DNS Leak Prevention</string>
+    <string name="settings_dns_leak_desc">Force strict DNS routing inside VPN tunnel</string>
+    <string name="settings_ipv6">Enable IPv6 Routing</string>
+    <string name="settings_ipv6_desc">Allow IPv6 traffic through tunnel when supported</string>
+    <string name="settings_split_tunneling">Split Tunneling</string>
+    <string name="settings_split_disabled">Disabled (All Apps)</string>
+    <string name="settings_split_include">Include Only</string>
+    <string name="settings_split_exclude">Exclude Selected</string>
+    <string name="settings_split_apps_selected">%1$s apps selected</string>
+    <string name="settings_split_add_pkg_hint">Add package name (e.g. com.example.app)</string>
+    <string name="settings_split_search_apps">Filter installed apps…</string>
+
+    <string name="settings_auto_update">Automatic Background Sync</string>
+    <string name="settings_auto_update_desc">Periodically fetch enabled sources and re-test proxies</string>
+    <string name="settings_update_interval">Sync Interval</string>
+    <string name="settings_interval_minutes">%1$s min</string>
+    <string name="settings_test_concurrency">Test Concurrency (%1$s)</string>
+    <string name="settings_speed_top_n">Speed Test Top N (%1$s)</string>
+    <string name="settings_skip_metered">Skip Speed Test on Metered Networks</string>
+    <string name="settings_skip_metered_desc">Avoid mobile data usage during Stage 3 throughput benchmarks</string>
+    <string name="settings_auto_remove_threshold">Auto-Remove Threshold (%1$s fails)</string>
+    <string name="settings_telegram_mirror">Telegram Mirror Base URL</string>
+    <string name="settings_baseline_urls">Baseline Probe URLs (one per line)</string>
+
+    <string name="settings_notifications_permission">VPN Status Notification</string>
+    <string name="settings_notifications_granted">Allowed — live speed &amp; quick controls enabled</string>
+    <string name="settings_notifications_denied">Blocked — grant permission to display tunnel status</string>
+    <string name="settings_notifications_grant_btn">Allow</string>
+    <string name="settings_notifications_open_system">System Settings</string>
+
+    <string name="settings_clear_failed">Clear Failed Servers</string>
+    <string name="settings_clear_failed_desc">%1$s non-favorite failed server(s)</string>
+    <string name="settings_clear_history">Clear Test History</string>
+    <string name="settings_clear_history_desc">%1$s saved test record(s)</string>
+    <string name="settings_clear_cache">Clear Core Temp Cache</string>
+    <string name="settings_clear_cache_desc">Temporary files: %1$s</string>
+    <string name="settings_clear_tombstones">Reset Auto-Removed Blocklist</string>
+    <string name="settings_clear_tombstones_desc">Allow previously removed dead servers to be re-imported</string>
+
+    <string name="settings_fb_saved">Settings saved</string>
+    <string name="settings_fb_invalid_mirror">Invalid Telegram mirror URL (HTTPS required)</string>
+    <string name="settings_fb_cleared_failed">Cleared %1$s failed server(s)</string>
+    <string name="settings_fb_cleared_history">Cleared %1$s test history record(s)</string>
+    <string name="settings_fb_cleared_cache">Temporary cache cleared</string>
+    <string name="settings_fb_cleared_tombstones">Removed server blocklist cleared</string>
+
+    <string name="settings_about_version">Version %1$s</string>
+    <string name="settings_about_core">Proxy Core: %1$s</string>
+    <string name="settings_about_core_ready">Native library loaded</string>
+    <string name="settings_about_core_missing">Native library unavailable</string>
+    <string name="settings_about_disclaimer">Publicly collected configurations vary in reliability and trust. Verified TLS and Reality connections are highlighted in server security badges.</string>
+
+    <!-- Phase 6: Split Tunneling Enhancements -->
+    <string name="settings_split_loading">Loading installed apps…</string>
+    <string name="settings_split_missing_section">Unavailable or Hidden Packages (%1$s)</string>
+    <string name="settings_split_missing_badge">Not installed</string>
+    <string name="settings_split_missing_hint">App is uninstalled or restricted by Android package visibility rules.</string>
+    <string name="settings_split_remove_pkg_cd">Remove package</string>
+    <string name="settings_split_clear_all">Clear All</string>
+    <string name="settings_routing_reconnect_warning">Routing or DNS settings changed while VPN is active. Reconnect to apply changes.</string>
+    <string name="settings_routing_reconnect_button">Reconnect Now</string>
+    <string name="settings_split_reconnect_dialog_note">VPN is currently active. Reconnect after saving to apply split-tunneling changes.</string>
+
+    <!-- Phase 6: QR Import, Scanner & Export -->
+    <string name="sources_scan_qr_button">Scan QR</string>
+    <string name="sources_import_qr_image_button">QR Image</string>
+    <string name="qr_scanner_title">Scan Proxy QR Code</string>
+    <string name="qr_scanner_instruction">Align a proxy configuration or subscription QR code inside the frame</string>
+    <string name="qr_scanner_torch_cd">Toggle flashlight</string>
+    <string name="qr_scanner_permission_title">Camera Permission Required</string>
+    <string name="qr_scanner_permission_body">Grant camera access to scan QR codes directly, or choose an existing QR image from your device.</string>
+    <string name="qr_scanner_grant_permission">Allow Camera</string>
+    <string name="qr_scanner_error_camera">Unable to initialize camera preview</string>
+    <string name="qr_decode_no_code_found">No readable QR code was found in the selected image</string>
+    <string name="qr_preview_title">Review Import Payload</string>
+    <string name="qr_preview_valid_count">%1$s valid server(s)</string>
+    <string name="qr_preview_duplicate_count">%1$s already in library</string>
+    <string name="qr_preview_failed_count">%1$s invalid or unsupported</string>
+    <string name="qr_preview_redacted_warning">This QR code has redacted credentials (REDACTED). Obtain a full configuration before importing.</string>
+    <string name="qr_preview_no_valid_configs">No valid proxy configurations or subscription links found in this QR code.</string>
+    <string name="qr_preview_confirm_import">Import %1$s</string>
+    <string name="qr_preview_subscription_title">Subscription Link Detected</string>
+    <string name="qr_preview_subscription_confirm">Add Subscription</string>
+
+    <string name="server_detail_export_qr">Export QR</string>
+    <string name="qr_export_title">Export Server Configuration</string>
+    <string name="qr_export_include_credentials">Include Secret Credentials</string>
+    <string name="qr_export_credential_warning">Caution: Including private UUIDs, passwords, or keys allows anyone who scans this QR code to use your proxy.</string>
+    <string name="qr_export_redacted_notice">Safe preview active: private credentials are masked before sharing.</string>
+    <string name="qr_export_redacted_badge">REDACTED</string>
+    <string name="qr_export_included_badge">Included</string>
+    <string name="qr_export_review_protocol">Protocol</string>
+    <string name="qr_export_review_endpoint">Endpoint</string>
+    <string name="qr_export_review_transport">Transport / TLS</string>
+    <string name="qr_export_review_credentials">Credentials</string>
+    <string name="qr_export_share_qr">Share QR</string>
+    <string name="qr_export_save_qr">Save PNG</string>
+    <string name="qr_export_copy_payload">Copy</string>
+    <string name="qr_export_saved_success">QR image saved</string>
+    <string name="qr_export_failed">Unable to generate or export QR image</string>
+
+    <!-- Phase 6: Home Screen Widget -->
+    <string name="widget_name" translatable="false">ProxyPulse VPN</string>
+    <string name="widget_description">Shows VPN status, active server, live speeds, and quick connect or disconnect toggle</string>
+    <string name="widget_action_connect">Connect</string>
+    <string name="widget_action_disconnect">Disconnect</string>
+    <string name="widget_action_reconnect">Reconnect</string>
+    <string name="widget_status_disconnected">Disconnected</string>
+    <string name="widget_status_connecting">Connecting…</string>
+    <string name="widget_status_connected">Connected</string>
+    <string name="widget_status_switching">Switching…</string>
+    <string name="widget_status_error">Connection Error</string>
+    <string name="widget_status_kill_switch">Kill Switch Active</string>
+    <string name="widget_no_server">Best available server</string>
+    <string name="widget_speed_format">↑ %1$s • ↓ %2$s</string>
+
+    <!-- Phase 7: Verification Tiers & Dual Location -->
+    <string name="verif_untested">Untested</string>
+    <string name="verif_reachable">Reachable</string>
+    <string name="verif_protocol_valid">Protocol Valid</string>
+    <string name="verif_vpn_connectable">VPN Verified</string>
+    <string name="verif_fully_tested">Speed Tested</string>
+    <string name="verif_failed">Failed</string>
+    <string name="location_exit_unverified">Unverified</string>
+    <string name="location_host_and_exit_summary">Host: %1$s • Exit: %2$s</string>
+
+    <!-- Phase 7: Startup Automation & Auto-Connect -->
+    <string name="startup_sync_notif_title">ProxyPulse Sync Complete</string>
+    <string name="startup_sync_notif_body">Added %1$s servers (%2$s source errors)</string>
+    <string name="startup_sync_preparing">Preparing startup sync…</string>
+    <string name="startup_sync_checking">Checking network connectivity…</string>
+    <string name="startup_sync_waiting_network">Waiting for internet connection to sync…</string>
+    <string name="startup_sync_progress">Syncing %1$s/%2$s: %3$s</string>
+    <string name="startup_sync_completed">Sync complete: +%1$s servers, +%2$s TG proxies</string>
+    <string name="startup_sync_partial">Synced %1$s/%2$s sources (+%3$s servers)</string>
+    <string name="startup_sync_failed">Startup sync failed: %1$s</string>
+    <string name="startup_sync_retry">Retry Sync</string>
+    <string name="startup_test_queued">Auto-testing %1$s new servers…</string>
+    <string name="startup_test_running">Running automatic connectivity test…</string>
+    <string name="startup_test_completed">Auto-test: %1$s working, %2$s failed</string>
+    <string name="startup_auto_needs_permission">Tap Connect to grant VPN permission for auto-connect</string>
+    <string name="startup_auto_selecting">Selecting best verified server…</string>
+    <string name="startup_auto_trying">Auto-connecting: %1$s (%2$s/%3$s)</string>
+    <string name="startup_auto_connected">Auto-connected: %1$s (Score %2$s)</string>
+    <string name="startup_auto_failed">Auto-connect could not find a working tunnel</string>
+
+    <string name="auto_connect_consent_title">Enable Smart Auto-Connect?</string>
+    <string name="auto_connect_consent_body">ProxyPulse can automatically connect to the highest-scoring verified server after startup sync and testing finish. You can adjust or disable this anytime in Settings.</string>
+    <string name="auto_connect_consent_allow">Allow Auto-Connect</string>
+    <string name="auto_connect_consent_decline">Not Now</string>
+    <string name="home_best_score_chip">Score %1$s</string>
+    <string name="home_connect_best_auto">Connect Best Auto</string>
+
+    <!-- Phase 7: Unified Servers, Countries, Sources & Telegram MTProto -->
+    <string name="servers_header_stats">Total %1$s • Working %2$s • Failed %3$s • Untested %4$s</string>
+    <string name="servers_test_all">Test All</string>
+    <string name="servers_test_untested">Test Untested</string>
+    <string name="servers_speed_toggle_short">Speed Test</string>
+    <string name="servers_tab_all">All Servers</string>
+    <string name="servers_tab_countries">Countries</string>
+    <string name="servers_tab_sources">Sources</string>
+    <string name="servers_test_one_cd">Test this server</string>
+    <string name="servers_packet_loss_badge">Loss %1$s%%</string>
+    <string name="servers_filter_working">Working</string>
+    <string name="servers_filter_failed">Failed</string>
+    <string name="servers_filter_untested">Untested</string>
+    <string name="servers_filter_compatible">Compatible</string>
+    <string name="servers_filter_all_countries">All Countries</string>
+    <string name="servers_filter_max_ping_any">Any Ping</string>
+    <string name="servers_filter_max_ping_value">&lt;= %1$s ms</string>
+    <string name="servers_sort_best">Best</string>
+    <string name="servers_sort_download">Download</string>
+    <string name="servers_sort_upload">Upload</string>
+    <string name="servers_sort_last_tested">Last Tested</string>
+    <string name="servers_sort_newest">Newest</string>
+    <string name="testing_pause">Pause</string>
+    <string name="testing_resume">Resume</string>
+    <string name="testing_paused_tag">Paused</string>
+
+    <string name="countries_summary_count">%1$s countries</string>
+    <string name="countries_resolve_action">Resolve Unknown</string>
+    <string name="countries_resolved_count">Resolved %1$s server countries</string>
+    <string name="countries_group_stats">%1$s working / %2$s total</string>
+    <string name="countries_view_in_all">Filter in All</string>
+
+    <string name="sources_restore_defaults">Restore Defaults</string>
+    <string name="sources_defaults_restored">Built-in sources restored</string>
+    <string name="sources_built_in_badge">Built-in</string>
+    <string name="sources_group_custom">Custom Sources</string>
+    <string name="sources_group_tgproto">TGProto (Official Built-in)</string>
+    <string name="sources_group_barryfar">V2Ray Configs (Barry-far)</string>
+    <string name="sources_edit_url_dialog_title">Edit Source</string>
+    <string name="sources_delete_builtin_confirm_body">Remove built-in source \"%1$s\"? You can restore defaults later.</string>
+
+    <string name="telegram_proxies_header">Telegram MTProto Proxies (%1$s)</string>
+    <string name="telegram_proxies_isolated_hint">Isolated from VPN servers — open directly in Telegram or test reachability.</string>
+    <string name="telegram_proxy_check">Check reachability</string>
+    <string name="telegram_proxy_copy">Copy TG link</string>
+    <string name="telegram_proxy_open">Open in Telegram</string>
+    <string name="telegram_proxy_reachable">Telegram proxy is reachable</string>
+    <string name="telegram_app_not_installed">Telegram app is not installed on this device</string>
+
+    <!-- Phase 7: Settings Automation & Auto-Connect -->
+    <string name="settings_sec_startup_automation">Startup &amp; Automation</string>
+    <string name="settings_auto_sync_launch">Sync Sources on Launch</string>
+    <string name="settings_auto_sync_launch_desc">Automatically fetch enabled sources once per app session</string>
+    <string name="settings_auto_test_launch">Auto-Test New Servers on Launch</string>
+    <string name="settings_auto_test_launch_desc">Automatically verify newly imported servers after startup sync</string>
+    <string name="settings_auto_test_backlog">Retry Untested Backlog</string>
+    <string name="settings_auto_test_backlog_desc">Include remaining untested servers on next startup test</string>
+    <string name="settings_sync_retry_network">Wait &amp; Retry When Offline</string>
+    <string name="settings_sync_retry_network_desc">Automatically start startup sync when internet connectivity returns</string>
+    <string name="settings_sync_notifications">Sync Completion Notification</string>
+    <string name="settings_sync_notifications_desc">Post a summary notification after background startup sync finishes</string>
+    <string name="settings_test_timeout_sec">Per-Server Test Timeout (%1$s s)</string>
+
+    <string name="settings_sec_auto_connect">Auto-Connect &amp; Best Server</string>
+    <string name="settings_auto_connect_enabled">Enable Auto-Connect</string>
+    <string name="settings_auto_connect_enabled_desc">Allow one-tap and automatic connection to the best ranked server</string>
+    <string name="settings_auto_select_best">Auto-Select Highest Score</string>
+    <string name="settings_auto_select_best_desc">Automatically rank candidates using latency, speed, loss, and stability</string>
+    <string name="settings_auto_connect_after_startup">Auto-Connect After Startup Test</string>
+    <string name="settings_auto_connect_after_startup_desc">Automatically start VPN after startup verification if disconnected</string>
+    <string name="settings_auto_fallback">Automatic Candidate Fallback</string>
+    <string name="settings_auto_fallback_desc">Try the next best verified server if the top candidate fails to connect</string>
+    <string name="settings_auto_connect_max_attempts">Max Fallback Attempts (%1$s)</string>
+    <string name="settings_auto_connect_min_quality">Minimum Quality Score (%1$s)</string>
+    <string name="settings_autoconnect_filters_title">Protocol &amp; Country Preferences</string>
+    <string name="settings_autoconnect_preferred_protocol">Preferred Protocol</string>
+    <string name="settings_autoconnect_preferred_countries">Preferred Countries (ISO codes, comma-separated)</string>
+    <string name="settings_autoconnect_excluded_countries">Excluded Countries (ISO codes, comma-separated)</string>
+    <string name="settings_autoconnect_weights_title">Scoring Weights</string>
+    <string name="settings_weight_latency">Latency Weight (%1$s)</string>
+    <string name="settings_weight_download">Download Speed Weight (%1$s)</string>
+    <string name="settings_weight_packet_loss">Packet Loss Weight (%1$s)</string>
+    <string name="settings_weight_stability">Stability Weight (%1$s)</string>
+    <string name="settings_weight_upload">Upload Speed Weight (%1$s)</string>
+    <string name="settings_autoconnect_reset_consent">Reset Auto-Connect Prompt</string>
+    <string name="settings_autoconnect_reset_consent_desc">Ask for confirmation again before automatic startup connection</string>
+    <string name="servers_subtab_servers">Servers</string>
+    <string name="servers_subtab_repositories">Repositories</string>
+    <string name="servers_subtab_add_config">Add Config</string>
+    <string name="servers_subtab_testing">Testing</string>
+    <string name="sources_group_igareck">Igareck VPN Configs (GPL-3.0)</string>
+    <string name="sources_igareck_desc">Repository targeting Russian &amp; international proxy lists. ProxyPulse uses BLACK LIST feeds exclusively (Russia white-lists are ignored for Iran routing).</string>
+    <string name="repository_selector_title">Built-In Repository Selector</string>
+    <string name="repository_selector_use_all">Use All Repositories</string>
+    <string name="repository_selector_hint">When enabled, aggregates configs from TGProto, Barry-far, and Igareck automatically.</string>
+    <string name="servers_repo_tgproto_desc">Telegram proxy &amp; channel source feeds</string>
+    <string name="servers_repo_barryfar_desc">Community V2Ray &amp; VLESS subscription feeds</string>
+    <string name="servers_repo_sync_repo">Sync Repo</string>
+    <string name="settings_github_mirror_title">Optional GitHub Raw Mirror</string>
+    <string name="settings_github_mirror_hint">Mirror base URL (leave empty for jsDelivr fallback)</string>
+    <string name="servers_add_config_subtitle">Import proxy URIs via clipboard text, QR camera scan, image, or file.</string>
+    <string name="servers_testing_subtitle">Benchmark proxy server latency, real HTTP probes, and download speed.</string>
+    <string name="servers_test_visible">Test Visible</string>
+    <string name="servers_dead_configs_title">Dead Configs Management</string>
+    <string name="servers_dead_configs_desc">Remove proxy configurations that have consecutive test failures.</string>
+    <string name="repo_status_enabled">Enabled</string>
+    <string name="repo_status_disabled">Disabled</string>
+    <string name="repo_mode_included_all">Included via All Repositories</string>
+    <string name="repo_card_feeds_count">%1$s/%2$s feeds active</string>
+    <string name="repo_card_configs_count">%1$s configs</string>
+    <string name="repo_custom_section_hint">Add, edit, toggle, or remove custom repositories and channels.</string>
+    <string name="add_config_add_repository">Add Repository</string>
+    <string name="add_config_add_subscription">Add Subscription URL</string>
+    <string name="add_config_add_single">Add Single Configuration</string>
+    <string name="add_config_paste_multiple">Paste Multiple Configurations</string>
+    <string name="add_config_import_clipboard">Import from Clipboard</string>
+    <string name="add_config_import_file">Import from File</string>
+    <string name="add_config_scan_qr">Scan QR</string>
+    <string name="add_config_import_qr_image">Import QR Image</string>
+    <string name="add_config_clipboard_empty">Clipboard is empty</string>
+    <string name="add_config_supported_formats">Supports VLESS, VMess, Trojan, Shadowsocks, ShadowsocksR, Hysteria2, TUIC, SSH, and WireGuard. TGProto MTProto links remain isolated.</string>
+    <string name="add_config_single_hint">Paste a single proxy link (vless://, vmess://, trojan://, ss://, ssr://)…</string>
+    <string name="add_config_single_title">Add Single Configuration</string>
+    <string name="add_config_validation_title">Last Import Result</string>
+    <string name="servers_test_selected">Test Selected</string>
+    <string name="testing_individual_title">Test Individual Server</string>
+    <string name="testing_individual_hint">Run a real multi-stage probe on a specific enabled configuration.</string>
+    <string name="testing_metric_current">Testing: %1$s</string>
+    <string name="testing_metric_completed">Completed: %1$s</string>
+    <string name="testing_metric_working">Working: %1$s</string>
+    <string name="testing_metric_failed">Failed: %1$s</string>
+    <string name="testing_metric_remaining">Remaining: %1$s</string>
+    <string name="testing_metric_duration">Duration: %1$s</string>
+</resources>

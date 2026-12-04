@@ -1,0 +1,76 @@
+{
+    "log": {
+        "disabled": true,
+        "level": "error"
+    },
+    "dns": {
+        "servers": [
+            {
+                "tag": "proxy-dns",
+                "address": "udp://1.1.1.1",
+                "detour": "proxy"
+            },
+            {
+                "tag": "direct-dns",
+                "address": "local"
+            }
+        ],
+        "rules": [
+            {
+                "outbound": [
+                    "any"
+                ],
+                "server": "direct-dns"
+            }
+        ],
+        "final": "proxy-dns",
+        "strategy": "ipv4_only",
+        "independent_cache": true
+    },
+    "inbounds": [
+        {
+            "type": "socks",
+            "tag": "socks-in",
+            "listen": "127.0.0.1",
+            "listen_port": 10814
+        }
+    ],
+    "outbounds": [
+        {
+            "type": "hysteria2",
+            "tag": "proxy",
+            "server": "hy2.example.com",
+            "server_ports": [
+                "443:443",
+                "5000:6000"
+            ],
+            "up_mbps": 50,
+            "down_mbps": 200,
+            "obfs": {
+                "type": "salamander",
+                "password": "obfsSecretPassword"
+            },
+            "password": "hy2AuthPassword",
+            "tls": {
+                "enabled": true,
+                "server_name": "hy2.example.com",
+                "alpn": [
+                    "h3"
+                ]
+            }
+        },
+        {
+            "type": "direct",
+            "tag": "direct"
+        }
+    ],
+    "route": {
+        "final": "proxy",
+        "rules": [
+            {
+                "action": "resolve",
+                "strategy": "ipv4_only"
+            }
+        ]
+    }
+}
