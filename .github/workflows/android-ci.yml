@@ -14,9 +14,147 @@ on:
 permissions:
   contents: read
 
+# Pinned, reproducible libbox toolchain. Keep these values in sync with
+# scripts/build_libbox.sh and scripts/verify_singbox_configs.sh (sing-box 1.11.4).
+env:
+  SINGBOX_REF: v1.11.4
+  SINGBOX_VERSION: 1.11.4
+  GO_VERSION: "1.23.6"
+  GOMOBILE_VERSION: v0.1.4
+  NDK_VERSION: 28.0.13004108
+  LIBBOX_TAGS: with_gvisor,with_quic,with_wireguard,with_ech,with_utls,with_clash_api
+
 jobs:
+  build-libbox:
+    name: Build libbox.aar (sing-box v1.11.4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+
+      # Output cache is a speed optimization ONLY (never used to transfer the
+      # AAR between jobs; that is done via upload/download-artifact in this run).
+      # The key covers every input that affects the output: pinned upstream tag,
+      # toolchain versions, and the hashes of the workflow + local build script.
+      - name: Restore libbox output cache
+        id: libbox-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            app/libs/libbox.aar
+            sing-box-src/sing-box-cli
+          key: libbox-out-${{ env.SINGBOX_REF }}-go${{ env.GO_VERSION }}-gomobile${{ env.GOMOBILE_VERSION }}-ndk${{ env.NDK_VERSION }}-${{ hashFiles('.github/workflows/android-ci.yml', 'scripts/build_libbox.sh') }}
+
+      - name: Checkout sing-box source (pinned tag)
+        if: steps.libbox-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: SagerNet/sing-box
+          ref: ${{ env.SINGBOX_REF }}
+          path: sing-box-src
+          fetch-depth: 1
+          fetch-tags: true
+
+      - name: Set up Go (pinned)
+        if: steps.libbox-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: sing-box-src/go.sum
+
+      # The official build_libbox script requires OpenJDK 17 exactly.
+      - name: Set up JDK 17
+        if: steps.libbox-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        if: steps.libbox-cache.outputs.cache-hit != 'true'
+        uses: android-actions/setup-android@v4
+
+      # NDK 28.0.13004108 is the fixed version preferred by sing-box
+      # cmd/internal/build_shared/sdk.go (reproducible native builds).
+      - name: Install pinned NDK and SDK platform
+        if: steps.libbox-cache.outputs.cache-hit != 'true'
+        run: |
+          sdkmanager "ndk;${NDK_VERSION}" "platforms;android-34"
+
+      # Speed-only cache for the installed gomobile/gobind binaries.
+      - name: Restore gomobile tools cache
+        id: gomobile-tools
+        if: steps.libbox-cache.outputs.cache-hit != 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/go/bin
+          key: gomobile-tools-${{ env.GOMOBILE_VERSION }}-go${{ env.GO_VERSION }}
+
+      # sing-box uses the SagerNet fork of gomobile, NOT golang/mobile.
+      - name: Install SagerNet gomobile/gobind (pinned)
+        if: steps.libbox-cache.outputs.cache-hit != 'true' && steps.gomobile-tools.outputs.cache-hit != 'true'
+        run: |
+          go install -v "github.com/sagernet/gomobile/cmd/gomobile@${GOMOBILE_VERSION}"
+          go install -v "github.com/sagernet/gomobile/cmd/gobind@${GOMOBILE_VERSION}"
+
+      # Ensure both tools are on PATH and were built from the exact module
+      # version that sing-box v1.11.4 declares in its go.mod.
+      - name: Verify gomobile/gobind on PATH and version compatibility
+        if: steps.libbox-cache.outputs.cache-hit != 'true'
+        run: |
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          export PATH="$(go env GOPATH)/bin:$PATH"
+          command -v gomobile
+          command -v gobind
+          for tool in gomobile gobind; do
+            bin="$(command -v "$tool")"
+            go version -m "$bin" | awk -v v="${GOMOBILE_VERSION}" \
+              '$2 == "mod" && $3 == "github.com/sagernet/gomobile" && $4 == v { found = 1 } END { exit !found }' \
+              || { echo "ERROR: $tool was not built from sagernet/gomobile ${GOMOBILE_VERSION}" >&2; go version -m "$bin"; exit 1; }
+          done
+          grep -F "github.com/sagernet/gomobile ${GOMOBILE_VERSION}" sing-box-src/go.mod \
+            || { echo "ERROR: sing-box ${SINGBOX_REF} does not require gomobile ${GOMOBILE_VERSION}" >&2; exit 1; }
+          echo "gomobile/gobind ${GOMOBILE_VERSION} verified against sing-box ${SINGBOX_REF} go.mod"
+
+      # Official build path: Makefile lib_android -> cmd/internal/build_libbox.
+      # Produces libbox.aar for android/arm,arm64,386,amd64 (matches app ABI splits),
+      # javapkg io.nekohasekai, androidapi 21, tags from LIBBOX_TAGS.
+      - name: Build libbox.aar (official build_libbox)
+        if: steps.libbox-cache.outputs.cache-hit != 'true'
+        working-directory: sing-box-src
+        run: |
+          go run ./cmd/internal/build_libbox -target android
+          mkdir -p ../app/libs
+          cp libbox.aar ../app/libs/libbox.aar
+
+      - name: Build sing-box CLI for golden config validation
+        if: steps.libbox-cache.outputs.cache-hit != 'true'
+        working-directory: sing-box-src
+        run: |
+          go build -trimpath -tags "${LIBBOX_TAGS}" \
+            -ldflags "-X github.com/sagernet/sing-box/constant.Version=${SINGBOX_VERSION} -s -w" \
+            -o sing-box-cli ./cmd/sing-box
+
+      - name: Verify golden sing-box configs
+        run: |
+          mkdir -p "$HOME/.local/bin"
+          cp sing-box-src/sing-box-cli "$HOME/.local/bin/sing-box"
+          export PATH="$HOME/.local/bin:$PATH"
+          bash scripts/verify_singbox_configs.sh
+
+      - name: Upload libbox.aar artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: libbox-aar
+          path: app/libs/libbox.aar
+          if-no-files-found: error
+          retention-days: 14
+
   android-build:
     name: Build and Test ProxyPulse
+    needs: build-libbox
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -24,11 +162,86 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v7
 
+      # Transfer the EXACT AAR produced by build-libbox in THIS workflow run.
+      # app/build.gradle.kts picks it up via `implementation(files("libs/libbox.aar"))`.
+      - name: Download libbox.aar from this workflow run
+        uses: actions/download-artifact@v7
+        with:
+          name: libbox-aar
+          path: app/libs
+
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
+
+      # Hard gate before Gradle: verify the AAR exists, is a valid archive,
+      # contains all four expected ABIs, and exposes every libbox/go API that
+      # LibboxRuntime.kt compiles against (checked with javap on classes.jar).
+      - name: Verify libbox.aar structure, ABIs and API surface
+        run: |
+          set -euo pipefail
+          AAR=app/libs/libbox.aar
+          test -f "$AAR" || { echo "ERROR: $AAR is missing" >&2; exit 1; }
+          unzip -t "$AAR" > /dev/null
+          tmp="$(mktemp -d)"
+          unzip -q "$AAR" -d "$tmp"
+          test -f "$tmp/classes.jar" || { echo "ERROR: classes.jar missing from AAR" >&2; exit 1; }
+          for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+            test -f "$tmp/jni/$abi/libbox.so" \
+              || { echo "ERROR: missing jni/$abi/libbox.so in AAR" >&2; exit 1; }
+          done
+          unzip -l "$tmp/classes.jar" | grep -q "go/Seq.class" \
+            || { echo "ERROR: go/Seq.class missing from classes.jar" >&2; exit 1; }
+          verify_api() {
+            local cls="$1"; shift
+            javap -classpath "$tmp/classes.jar" "$cls" > "$tmp/api.txt" 2>/dev/null \
+              || { echo "ERROR: class $cls not found in classes.jar" >&2; exit 1; }
+            for pat in "$@"; do
+              grep -Eq "$pat" "$tmp/api.txt" \
+                || { echo "ERROR: $cls is missing required API: $pat" >&2; cat "$tmp/api.txt"; exit 1; }
+            done
+          }
+          verify_api io.nekohasekai.libbox.Libbox \
+            'setup\(' 'newService\(' 'newCommandServer\(' 'newCommandClient\(' \
+            'version\(' 'setLocale\(' 'CommandStatus' 'InterfaceTypeWIFI' \
+            'InterfaceTypeCellular' 'InterfaceTypeEthernet' 'InterfaceTypeOther'
+          verify_api io.nekohasekai.libbox.SetupOptions 'basePath' 'workingPath' 'tempPath' 'fixAndroidStack'
+          verify_api io.nekohasekai.libbox.PlatformInterface \
+            'usePlatformAutoDetectInterfaceControl\(' 'autoDetectInterfaceControl\(' 'openTun\(' \
+            'writeLog\(' 'useProcFS\(' 'findConnectionOwner\(' 'packageNameByUid\(' 'uidByPackageName\(' \
+            'startDefaultInterfaceMonitor\(' 'closeDefaultInterfaceMonitor\(' 'getInterfaces\(' \
+            'underNetworkExtension\(' 'includeAllNetworks\(' 'readWIFIState\(' 'clearDNSCache\(' 'sendNotification\('
+          verify_api io.nekohasekai.libbox.TunOptions \
+            'getMTU\(' 'getInet4Address\(' 'getInet6Address\(' 'getDNSServerAddress\(' \
+            'getInet4RouteAddress\(' 'getInet6RouteAddress\(' 'getInet4RouteRange\(' 'getInet6RouteRange\(' \
+            'getIncludePackage\(' 'getExcludePackage\('
+          verify_api io.nekohasekai.libbox.RoutePrefix 'address\(' 'prefix\(' 'string\('
+          verify_api io.nekohasekai.libbox.RoutePrefixIterator 'hasNext\(' 'next\('
+          verify_api io.nekohasekai.libbox.StringIterator 'len\(' 'hasNext\(' 'next\('
+          verify_api io.nekohasekai.libbox.NetworkInterface \
+            'index' 'mtu' 'name' 'addresses' 'flags' 'type' 'dnsServer' 'metered'
+          verify_api io.nekohasekai.libbox.NetworkInterfaceIterator 'hasNext\(' 'next\('
+          verify_api io.nekohasekai.libbox.InterfaceUpdateListener 'updateDefaultInterface\('
+          verify_api io.nekohasekai.libbox.StatusMessage \
+            'uplink' 'downlink' 'uplinkTotal' 'downlinkTotal' 'connectionsIn' 'trafficAvailable'
+          verify_api io.nekohasekai.libbox.CommandClientOptions 'command' 'statusInterval'
+          verify_api io.nekohasekai.libbox.CommandClientHandler \
+            'connected\(' 'disconnected\(' 'clearLogs\(' 'writeLogs\(' 'writeStatus\(' \
+            'writeGroups\(' 'writeConnections\(' 'initializeClashMode\(' 'updateClashMode\('
+          verify_api io.nekohasekai.libbox.CommandServerHandler \
+            'serviceReload\(' 'postServiceClose\(' 'getSystemProxyStatus\(' 'setSystemProxyEnabled\('
+          verify_api io.nekohasekai.libbox.CommandServer 'start\(' 'setService\(' 'close\('
+          verify_api io.nekohasekai.libbox.CommandClient 'connect\(' 'disconnect\('
+          verify_api io.nekohasekai.libbox.BoxService 'start\(' 'close\('
+          verify_api io.nekohasekai.libbox.SystemProxyStatus 'available' 'enabled'
+          verify_api io.nekohasekai.libbox.Notification 'class'
+          verify_api io.nekohasekai.libbox.WIFIState 'class'
+          verify_api io.nekohasekai.libbox.Connections 'class'
+          verify_api io.nekohasekai.libbox.OutboundGroupIterator 'hasNext\(' 'next\('
+          verify_api go.Seq 'setContext\('
+          echo "libbox.aar verified: archive OK, 4 ABIs present, all LibboxRuntime APIs found."
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4

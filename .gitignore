@@ -16,3 +16,8 @@
 local.properties
 .env
 debug.keystore
+
+# Native sing-box core: built reproducibly in CI (android-ci.yml) or via
+# scripts/build_libbox.sh; never commit the binary.
+app/libs/libbox.aar
+.libbox-build/
