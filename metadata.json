@@ -1,0 +1,6 @@
+{
+  "name": "ProxyPulse",
+  "description": "Multi-source proxy and VPN config collector, multi-stage latency/speed tester, and smart auto-connect client with Persian, English, Arabic, Sorani, and Kurmanji localization.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

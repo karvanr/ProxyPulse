@@ -1,0 +1,63 @@
+{
+    "log": {
+        "disabled": true,
+        "level": "error"
+    },
+    "dns": {
+        "servers": [
+            {
+                "tag": "proxy-dns",
+                "address": "udp://1.1.1.1",
+                "detour": "proxy"
+            },
+            {
+                "tag": "direct-dns",
+                "address": "local"
+            }
+        ],
+        "rules": [
+            {
+                "outbound": [
+                    "any"
+                ],
+                "server": "direct-dns"
+            }
+        ],
+        "final": "proxy-dns",
+        "strategy": "ipv4_only",
+        "independent_cache": true
+    },
+    "inbounds": [
+        {
+            "type": "socks",
+            "tag": "socks-in",
+            "listen": "127.0.0.1",
+            "listen_port": 10813
+        }
+    ],
+    "outbounds": [
+        {
+            "type": "shadowsocks",
+            "tag": "proxy",
+            "server": "ss.example.com",
+            "server_port": 8388,
+            "method": "2022-blake3-aes-128-gcm",
+            "password": "AAAAAAAAAAAAAAAAAAAAAA==",
+            "plugin": "v2ray-plugin",
+            "plugin_opts": "tls;host=ss.example.com"
+        },
+        {
+            "type": "direct",
+            "tag": "direct"
+        }
+    ],
+    "route": {
+        "final": "proxy",
+        "rules": [
+            {
+                "action": "resolve",
+                "strategy": "ipv4_only"
+            }
+        ]
+    }
+}

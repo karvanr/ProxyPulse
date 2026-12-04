@@ -1,0 +1,82 @@
+{
+    "log": {
+        "level": "warn",
+        "timestamp": true
+    },
+    "dns": {
+        "servers": [
+            {
+                "tag": "proxy-dns",
+                "address": "https://dns.google/dns-query",
+                "address_resolver": "direct-dns",
+                "detour": "proxy"
+            },
+            {
+                "tag": "direct-dns",
+                "address": "local"
+            }
+        ],
+        "rules": [
+            {
+                "outbound": [
+                    "any"
+                ],
+                "server": "direct-dns"
+            }
+        ],
+        "final": "proxy-dns",
+        "strategy": "prefer_ipv4",
+        "independent_cache": true
+    },
+    "inbounds": [
+        {
+            "type": "tun",
+            "tag": "tun-in",
+            "address": [
+                "172.19.0.1/30",
+                "fdfe:dcba:9876::1/126"
+            ],
+            "mtu": 1500,
+            "auto_route": true,
+            "strict_route": false,
+            "stack": "gvisor",
+            "include_package": [
+                "org.telegram.messenger"
+            ]
+        }
+    ],
+    "outbounds": [
+        {
+            "type": "trojan",
+            "tag": "proxy",
+            "server": "dualstack.example.com",
+            "server_port": 443,
+            "password": "secretPassword",
+            "tls": {
+                "enabled": true,
+                "server_name": "dualstack.example.com"
+            }
+        },
+        {
+            "type": "direct",
+            "tag": "direct"
+        }
+    ],
+    "route": {
+        "auto_detect_interface": true,
+        "final": "proxy",
+        "rules": [
+            {
+                "action": "sniff"
+            },
+            {
+                "protocol": "dns",
+                "action": "hijack-dns"
+            },
+            {
+                "ip_is_private": true,
+                "outbound": "direct"
+            }
+        ]
+    }
+}
