@@ -15,7 +15,7 @@ import org.robolectric.annotation.Config
 import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [24, 36])
+@Config(sdk = [24, 35])
 class LocaleQualifierRobolectricTest {
 
     @Test
