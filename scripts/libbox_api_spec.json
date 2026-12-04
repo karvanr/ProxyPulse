@@ -1,0 +1,524 @@
+{
+  "go.Seq": [
+    {
+      "returns": "void",
+      "sig": "setContext(android.content.Context)"
+    }
+  ],
+  "io.nekohasekai.libbox.BoxService": [
+    {
+      "returns": "void",
+      "sig": "start()"
+    },
+    {
+      "returns": "void",
+      "sig": "close()"
+    }
+  ],
+  "io.nekohasekai.libbox.CommandClient": [
+    {
+      "returns": "void",
+      "sig": "connect()"
+    },
+    {
+      "returns": "void",
+      "sig": "disconnect()"
+    }
+  ],
+  "io.nekohasekai.libbox.CommandClientHandler": [
+    {
+      "returns": "void",
+      "sig": "connected()"
+    },
+    {
+      "returns": "void",
+      "sig": "disconnected(java.lang.String)"
+    },
+    {
+      "returns": "void",
+      "sig": "clearLogs()"
+    },
+    {
+      "returns": "void",
+      "sig": "writeLogs(io.nekohasekai.libbox.StringIterator)"
+    },
+    {
+      "returns": "void",
+      "sig": "writeStatus(io.nekohasekai.libbox.StatusMessage)"
+    },
+    {
+      "returns": "void",
+      "sig": "writeGroups(io.nekohasekai.libbox.OutboundGroupIterator)"
+    },
+    {
+      "returns": "void",
+      "sig": "writeConnections(io.nekohasekai.libbox.Connections)"
+    },
+    {
+      "returns": "void",
+      "sig": "initializeClashMode(io.nekohasekai.libbox.StringIterator,java.lang.String)"
+    },
+    {
+      "returns": "void",
+      "sig": "updateClashMode(java.lang.String)"
+    }
+  ],
+  "io.nekohasekai.libbox.CommandClientOptions": [
+    {
+      "returns": "int",
+      "sig": "getCommand()"
+    },
+    {
+      "returns": "void",
+      "sig": "setCommand(int)"
+    },
+    {
+      "returns": "long",
+      "sig": "getStatusInterval()"
+    },
+    {
+      "returns": "void",
+      "sig": "setStatusInterval(long)"
+    }
+  ],
+  "io.nekohasekai.libbox.CommandServer": [
+    {
+      "returns": "void",
+      "sig": "start()"
+    },
+    {
+      "returns": "void",
+      "sig": "setService(io.nekohasekai.libbox.BoxService)"
+    },
+    {
+      "returns": "void",
+      "sig": "close()"
+    }
+  ],
+  "io.nekohasekai.libbox.CommandServerHandler": [
+    {
+      "returns": "void",
+      "sig": "serviceReload()"
+    },
+    {
+      "returns": "void",
+      "sig": "postServiceClose()"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.SystemProxyStatus",
+      "sig": "getSystemProxyStatus()"
+    },
+    {
+      "returns": "void",
+      "sig": "setSystemProxyEnabled(boolean)"
+    }
+  ],
+  "io.nekohasekai.libbox.Connections": [
+    {
+      "returns": "io.nekohasekai.libbox.ConnectionIterator",
+      "sig": "iterator()"
+    }
+  ],
+  "io.nekohasekai.libbox.InterfaceUpdateListener": [
+    {
+      "returns": "void",
+      "sig": "updateDefaultInterface(java.lang.String,int,boolean,boolean)"
+    }
+  ],
+  "io.nekohasekai.libbox.Libbox": [
+    {
+      "returns": "void",
+      "sig": "setup(io.nekohasekai.libbox.SetupOptions)"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.BoxService",
+      "sig": "newService(java.lang.String,io.nekohasekai.libbox.PlatformInterface)"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.CommandServer",
+      "sig": "newCommandServer(io.nekohasekai.libbox.CommandServerHandler,int)"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.CommandClient",
+      "sig": "newCommandClient(io.nekohasekai.libbox.CommandClientHandler,io.nekohasekai.libbox.CommandClientOptions)"
+    },
+    {
+      "returns": "java.lang.String",
+      "sig": "version()"
+    },
+    {
+      "returns": "void",
+      "sig": "setLocale(java.lang.String)"
+    },
+    {
+      "returns": "int",
+      "sig": "CommandStatus"
+    },
+    {
+      "returns": "int",
+      "sig": "InterfaceTypeWIFI"
+    },
+    {
+      "returns": "int",
+      "sig": "InterfaceTypeCellular"
+    },
+    {
+      "returns": "int",
+      "sig": "InterfaceTypeEthernet"
+    },
+    {
+      "returns": "int",
+      "sig": "InterfaceTypeOther"
+    }
+  ],
+  "io.nekohasekai.libbox.NetworkInterface": [
+    {
+      "returns": "int",
+      "sig": "getIndex()"
+    },
+    {
+      "returns": "void",
+      "sig": "setIndex(int)"
+    },
+    {
+      "returns": "int",
+      "sig": "getMTU()"
+    },
+    {
+      "returns": "void",
+      "sig": "setMTU(int)"
+    },
+    {
+      "returns": "java.lang.String",
+      "sig": "getName()"
+    },
+    {
+      "returns": "void",
+      "sig": "setName(java.lang.String)"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.StringIterator",
+      "sig": "getAddresses()"
+    },
+    {
+      "returns": "void",
+      "sig": "setAddresses(io.nekohasekai.libbox.StringIterator)"
+    },
+    {
+      "returns": "int",
+      "sig": "getFlags()"
+    },
+    {
+      "returns": "void",
+      "sig": "setFlags(int)"
+    },
+    {
+      "returns": "int",
+      "sig": "getType()"
+    },
+    {
+      "returns": "void",
+      "sig": "setType(int)"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.StringIterator",
+      "sig": "getDNSServer()"
+    },
+    {
+      "returns": "void",
+      "sig": "setDNSServer(io.nekohasekai.libbox.StringIterator)"
+    },
+    {
+      "returns": "boolean",
+      "sig": "getMetered()"
+    },
+    {
+      "returns": "void",
+      "sig": "setMetered(boolean)"
+    }
+  ],
+  "io.nekohasekai.libbox.NetworkInterfaceIterator": [
+    {
+      "returns": "boolean",
+      "sig": "hasNext()"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.NetworkInterface",
+      "sig": "next()"
+    }
+  ],
+  "io.nekohasekai.libbox.Notification": [
+    {
+      "returns": "java.lang.String",
+      "sig": "getTitle()"
+    }
+  ],
+  "io.nekohasekai.libbox.OutboundGroupIterator": [
+    {
+      "returns": "boolean",
+      "sig": "hasNext()"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.OutboundGroup",
+      "sig": "next()"
+    }
+  ],
+  "io.nekohasekai.libbox.PlatformInterface": [
+    {
+      "returns": "boolean",
+      "sig": "usePlatformAutoDetectInterfaceControl()"
+    },
+    {
+      "returns": "void",
+      "sig": "autoDetectInterfaceControl(int)"
+    },
+    {
+      "returns": "int",
+      "sig": "openTun(io.nekohasekai.libbox.TunOptions)"
+    },
+    {
+      "returns": "void",
+      "sig": "writeLog(java.lang.String)"
+    },
+    {
+      "returns": "boolean",
+      "sig": "useProcFS()"
+    },
+    {
+      "returns": "int",
+      "sig": "findConnectionOwner(int,java.lang.String,int,java.lang.String,int)"
+    },
+    {
+      "returns": "java.lang.String",
+      "sig": "packageNameByUid(int)"
+    },
+    {
+      "returns": "int",
+      "sig": "uidByPackageName(java.lang.String)"
+    },
+    {
+      "returns": "void",
+      "sig": "startDefaultInterfaceMonitor(io.nekohasekai.libbox.InterfaceUpdateListener)"
+    },
+    {
+      "returns": "void",
+      "sig": "closeDefaultInterfaceMonitor(io.nekohasekai.libbox.InterfaceUpdateListener)"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.NetworkInterfaceIterator",
+      "sig": "getInterfaces()"
+    },
+    {
+      "returns": "boolean",
+      "sig": "underNetworkExtension()"
+    },
+    {
+      "returns": "boolean",
+      "sig": "includeAllNetworks()"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.WIFIState",
+      "sig": "readWIFIState()"
+    },
+    {
+      "returns": "void",
+      "sig": "clearDNSCache()"
+    },
+    {
+      "returns": "void",
+      "sig": "sendNotification(io.nekohasekai.libbox.Notification)"
+    }
+  ],
+  "io.nekohasekai.libbox.RoutePrefix": [
+    {
+      "returns": "java.lang.String",
+      "sig": "address()"
+    },
+    {
+      "returns": "int",
+      "sig": "prefix()"
+    },
+    {
+      "returns": "java.lang.String",
+      "sig": "string()"
+    }
+  ],
+  "io.nekohasekai.libbox.RoutePrefixIterator": [
+    {
+      "returns": "boolean",
+      "sig": "hasNext()"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.RoutePrefix",
+      "sig": "next()"
+    }
+  ],
+  "io.nekohasekai.libbox.SetupOptions": [
+    {
+      "returns": "java.lang.String",
+      "sig": "getBasePath()"
+    },
+    {
+      "returns": "void",
+      "sig": "setBasePath(java.lang.String)"
+    },
+    {
+      "returns": "java.lang.String",
+      "sig": "getWorkingPath()"
+    },
+    {
+      "returns": "void",
+      "sig": "setWorkingPath(java.lang.String)"
+    },
+    {
+      "returns": "java.lang.String",
+      "sig": "getTempPath()"
+    },
+    {
+      "returns": "void",
+      "sig": "setTempPath(java.lang.String)"
+    },
+    {
+      "returns": "boolean",
+      "sig": "getFixAndroidStack()"
+    },
+    {
+      "returns": "void",
+      "sig": "setFixAndroidStack(boolean)"
+    }
+  ],
+  "io.nekohasekai.libbox.StatusMessage": [
+    {
+      "returns": "long",
+      "sig": "getUplink()"
+    },
+    {
+      "returns": "long",
+      "sig": "getDownlink()"
+    },
+    {
+      "returns": "long",
+      "sig": "getUplinkTotal()"
+    },
+    {
+      "returns": "long",
+      "sig": "getDownlinkTotal()"
+    },
+    {
+      "returns": "int",
+      "sig": "getConnectionsIn()"
+    },
+    {
+      "returns": "boolean",
+      "sig": "getTrafficAvailable()"
+    },
+    {
+      "returns": "void",
+      "sig": "setUplink(long)"
+    },
+    {
+      "returns": "void",
+      "sig": "setDownlink(long)"
+    },
+    {
+      "returns": "void",
+      "sig": "setUplinkTotal(long)"
+    },
+    {
+      "returns": "void",
+      "sig": "setDownlinkTotal(long)"
+    },
+    {
+      "returns": "void",
+      "sig": "setConnectionsIn(int)"
+    },
+    {
+      "returns": "void",
+      "sig": "setTrafficAvailable(boolean)"
+    }
+  ],
+  "io.nekohasekai.libbox.StringIterator": [
+    {
+      "returns": "int",
+      "sig": "len()"
+    },
+    {
+      "returns": "boolean",
+      "sig": "hasNext()"
+    },
+    {
+      "returns": "java.lang.String",
+      "sig": "next()"
+    }
+  ],
+  "io.nekohasekai.libbox.SystemProxyStatus": [
+    {
+      "returns": "boolean",
+      "sig": "getAvailable()"
+    },
+    {
+      "returns": "void",
+      "sig": "setAvailable(boolean)"
+    },
+    {
+      "returns": "boolean",
+      "sig": "getEnabled()"
+    },
+    {
+      "returns": "void",
+      "sig": "setEnabled(boolean)"
+    }
+  ],
+  "io.nekohasekai.libbox.TunOptions": [
+    {
+      "returns": "int",
+      "sig": "getMTU()"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.RoutePrefixIterator",
+      "sig": "getInet4Address()"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.RoutePrefixIterator",
+      "sig": "getInet6Address()"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.StringBox",
+      "sig": "getDNSServerAddress()"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.RoutePrefixIterator",
+      "sig": "getInet4RouteAddress()"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.RoutePrefixIterator",
+      "sig": "getInet6RouteAddress()"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.RoutePrefixIterator",
+      "sig": "getInet4RouteRange()"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.RoutePrefixIterator",
+      "sig": "getInet6RouteRange()"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.StringIterator",
+      "sig": "getIncludePackage()"
+    },
+    {
+      "returns": "io.nekohasekai.libbox.StringIterator",
+      "sig": "getExcludePackage()"
+    }
+  ],
+  "io.nekohasekai.libbox.WIFIState": [
+    {
+      "returns": "java.lang.String",
+      "sig": "getSSID()"
+    },
+    {
+      "returns": "java.lang.String",
+      "sig": "getBSSID()"
+    }
+  ]
+}

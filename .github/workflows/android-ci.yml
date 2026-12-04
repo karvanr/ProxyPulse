@@ -198,126 +198,18 @@ jobs:
           done
           unzip -l "$tmp/classes.jar" | grep -q "go/Seq.class" \
             || { echo "ERROR: go/Seq.class missing from classes.jar" >&2; exit 1; }
-          # Anchored regex: the pattern must match a FULL javap line ending with
-          # the exact signature, so 'index' cannot silently match 'getIndex()I'.
-          # Every pattern below is the EXACT signature printed by `javap`.
-          # Loose substrings such as 'basePath', 'available' or 'uplink' are
-          # deliberately avoided: they match unrelated members and pass wrongly.
-          # Go struct properties are verified as BOTH getter and setter, with
-          # their real JVM return/parameter descriptors.
-          # Default javap output, so patterns are in JAVA-TYPE notation
-          # (java.lang.String, int, long, boolean) and each member line ends
-          # with ';'. Format asserted: [modifiers] RETURN name(params);
-          # Only real javap modifiers are allowed before the return type, so
-          # the return type is verified too (getUplink()long != getUplink()int,
-          # and a bare field 'uplink' cannot satisfy 'getUplink()long;').
-          verify_api() {
-            local cls="$1"; shift
-            javap -classpath "$tmp/classes.jar" "$cls" > "$tmp/api.txt" 2>/dev/null \
-              || { echo "ERROR: class $cls not found in classes.jar" >&2; exit 1; }
-            for pat in "$@"; do
-              # gomobile-generated methods are declared
-              #   public final native <return> name(params);
-              # so the modifier prefix must allow `native` (and synchronized),
-              # while still anchoring the exact `return name(params);` tail.
-              grep -Eq "(^| )(public |protected |private |static |final |native |synchronized |abstract |transient |volatile )*${pat}[ ]*$" "$tmp/api.txt" \
-                || { echo "ERROR: $cls is missing required API: $pat" >&2; cat "$tmp/api.txt"; exit 1; }
-            done
-          }
-          verify_api io.nekohasekai.libbox.Libbox \
-            'void setup\(io\.nekohasekai\.libbox\.SetupOptions\);' \
-            'io\.nekohasekai\.libbox\.BoxService newService\(java\.lang\.String,io\.nekohasekai\.libbox\.PlatformInterface\);' \
-            'io\.nekohasekai\.libbox\.CommandServer newCommandServer\(io\.nekohasekai\.libbox\.CommandServerHandler,int\);' \
-            'io\.nekohasekai\.libbox\.CommandClient newCommandClient\(io\.nekohasekai\.libbox\.CommandClientHandler,io\.nekohasekai\.libbox\.CommandClientOptions\);' \
-            'java\.lang\.String version\(\);' \
-            'void setLocale\(java\.lang\.String\);' \
-            'int CommandStatus;' 'int InterfaceTypeWIFI;' \
-            'int InterfaceTypeCellular;' 'int InterfaceTypeEthernet;' 'int InterfaceTypeOther;'
-          verify_api io.nekohasekai.libbox.SetupOptions \
-            'java\.lang\.String getBasePath\(\);' 'void setBasePath\(java\.lang\.String\);' \
-            'java\.lang\.String getWorkingPath\(\);' 'void setWorkingPath\(java\.lang\.String\);' \
-            'java\.lang\.String getTempPath\(\);' 'void setTempPath\(java\.lang\.String\);' \
-            'boolean getFixAndroidStack\(\);' 'void setFixAndroidStack\(boolean\);'
-          verify_api io.nekohasekai.libbox.NetworkInterface \
-            'int getIndex\(\);' 'void setIndex\(int\);' 'int getMTU\(\);' 'void setMTU\(int\);' \
-            'java\.lang\.String getName\(\);' 'void setName\(java\.lang\.String\);' \
-            'io\.nekohasekai\.libbox\.StringIterator getAddresses\(\);' \
-            'void setAddresses\(io\.nekohasekai\.libbox\.StringIterator\);' \
-            'int getFlags\(\);' 'void setFlags\(int\);' 'int getType\(\);' 'void setType\(int\);' \
-            'io\.nekohasekai\.libbox\.StringIterator getDNSServer\(\);' \
-            'void setDNSServer\(io\.nekohasekai\.libbox\.StringIterator\);' \
-            'boolean getMetered\(\);' 'void setMetered\(boolean\);'
-          verify_api io.nekohasekai.libbox.StatusMessage \
-            'long getUplink\(\);' 'long getDownlink\(\);' 'long getUplinkTotal\(\);' 'long getDownlinkTotal\(\);' \
-            'int getConnectionsIn\(\);' 'boolean getTrafficAvailable\(\);' \
-            'void setUplink\(long\);' 'void setDownlink\(long\);' 'void setUplinkTotal\(long\);' 'void setDownlinkTotal\(long\);' \
-            'void setConnectionsIn\(int\);' 'void setTrafficAvailable\(boolean\);'
-          verify_api io.nekohasekai.libbox.CommandClientOptions \
-            'int getCommand\(\);' 'void setCommand\(int\);' \
-            'long getStatusInterval\(\);' 'void setStatusInterval\(long\);'
-          verify_api io.nekohasekai.libbox.SystemProxyStatus \
-            'boolean getAvailable\(\);' 'void setAvailable\(boolean\);' \
-            'boolean getEnabled\(\);' 'void setEnabled\(boolean\);'
-          verify_api io.nekohasekai.libbox.PlatformInterface \
-            'boolean usePlatformAutoDetectInterfaceControl\(\);' 'void autoDetectInterfaceControl\(int\);' \
-            'int openTun\(io\.nekohasekai\.libbox\.TunOptions\);' 'void writeLog\(java\.lang\.String\);' \
-            'boolean useProcFS\(\);' 'int findConnectionOwner\(int,java\.lang\.String,int,java\.lang\.String,int\);' \
-            'java\.lang\.String packageNameByUid\(int\);' 'int uidByPackageName\(java\.lang\.String\);' \
-            'void startDefaultInterfaceMonitor\(io\.nekohasekai\.libbox\.InterfaceUpdateListener\);' \
-            'void closeDefaultInterfaceMonitor\(io\.nekohasekai\.libbox\.InterfaceUpdateListener\);' \
-            'io\.nekohasekai\.libbox\.NetworkInterfaceIterator getInterfaces\(\);' \
-            'boolean underNetworkExtension\(\);' 'boolean includeAllNetworks\(\);' \
-            'io\.nekohasekai\.libbox\.WIFIState readWIFIState\(\);' \
-            'void clearDNSCache\(\);' 'void sendNotification\(io\.nekohasekai\.libbox\.Notification\);'
-          verify_api io.nekohasekai.libbox.TunOptions \
-            'int getMTU\(\);' \
-            'io\.nekohasekai\.libbox\.RoutePrefixIterator getInet4Address\(\);' \
-            'io\.nekohasekai\.libbox\.RoutePrefixIterator getInet6Address\(\);' \
-            'io\.nekohasekai\.libbox\.StringBox getDNSServerAddress\(\);' \
-            'io\.nekohasekai\.libbox\.RoutePrefixIterator getInet4RouteAddress\(\);' \
-            'io\.nekohasekai\.libbox\.RoutePrefixIterator getInet6RouteAddress\(\);' \
-            'io\.nekohasekai\.libbox\.RoutePrefixIterator getInet4RouteRange\(\);' \
-            'io\.nekohasekai\.libbox\.RoutePrefixIterator getInet6RouteRange\(\);' \
-            'io\.nekohasekai\.libbox\.StringIterator getIncludePackage\(\);' \
-            'io\.nekohasekai\.libbox\.StringIterator getExcludePackage\(\);'
-          verify_api io.nekohasekai.libbox.RoutePrefix \
-            'java\.lang\.String address\(\);' 'int prefix\(\);' 'java\.lang\.String string\(\);'
-          verify_api io.nekohasekai.libbox.RoutePrefixIterator \
-            'boolean hasNext\(\);' 'io\.nekohasekai\.libbox\.RoutePrefix next\(\);'
-          verify_api io.nekohasekai.libbox.StringIterator \
-            'int len\(\);' 'boolean hasNext\(\);' 'java\.lang\.String next\(\);'
-          verify_api io.nekohasekai.libbox.NetworkInterfaceIterator \
-            'boolean hasNext\(\);' 'io\.nekohasekai\.libbox\.NetworkInterface next\(\);'
-          verify_api io.nekohasekai.libbox.InterfaceUpdateListener \
-            'void updateDefaultInterface\(java\.lang\.String,int,boolean,boolean\);'
-          verify_api io.nekohasekai.libbox.CommandClientHandler \
-            'void connected\(\);' 'void disconnected\(java\.lang\.String\);' 'void clearLogs\(\);' \
-            'void writeLogs\(io\.nekohasekai\.libbox\.StringIterator\);' \
-            'void writeStatus\(io\.nekohasekai\.libbox\.StatusMessage\);' \
-            'void writeGroups\(io\.nekohasekai\.libbox\.OutboundGroupIterator\);' \
-            'void writeConnections\(io\.nekohasekai\.libbox\.Connections\);' \
-            'void initializeClashMode\(io\.nekohasekai\.libbox\.StringIterator,java\.lang\.String\);' \
-            'void updateClashMode\(java\.lang\.String\);'
-          verify_api io.nekohasekai.libbox.CommandServerHandler \
-            'void serviceReload\(\);' 'void postServiceClose\(\);' \
-            'io\.nekohasekai\.libbox\.SystemProxyStatus getSystemProxyStatus\(\);' \
-            'void setSystemProxyEnabled\(boolean\);'
-          verify_api io.nekohasekai.libbox.CommandServer \
-            'void start\(\);' 'void setService\(io\.nekohasekai\.libbox\.BoxService\);' 'void close\(\);'
-          verify_api io.nekohasekai.libbox.CommandClient \
-            'void connect\(\);' 'void disconnect\(\);'
-          verify_api io.nekohasekai.libbox.BoxService \
-            'void start\(\);' 'void close\(\);'
-          verify_api io.nekohasekai.libbox.Notification \
-            'java\.lang\.String getTitle\(\);'
-          verify_api io.nekohasekai.libbox.WIFIState \
-            'java\.lang\.String getSSID\(\);' 'java\.lang\.String getBSSID\(\);'
-          verify_api io.nekohasekai.libbox.Connections \
-            'io\.nekohasekai\.libbox\.ConnectionIterator iterator\(\);'
-          verify_api io.nekohasekai.libbox.OutboundGroupIterator \
-            'boolean hasNext\(\);' 'io\.nekohasekai\.libbox\.OutboundGroup next\(\);'
-          verify_api go.Seq 'void setContext\(android\.content\.Context\);'
-          echo "libbox.aar verified: archive OK, 4 ABIs present, all LibboxRuntime APIs found."
+          # Replace the earlier embedded-grep API checker with a dedicated,
+          # independently testable normalizer. The embedded grep was brittle:
+          # real javap output is indented, separates parameters with ', ', and
+          # appends a ' throws java.lang.Exception;' clause, none of which the
+          # old regex accounted for. scripts/verify_libbox_api.py normalizes
+          # all of that away and asserts the exact return/name/params surface
+          # declared in scripts/libbox_api_spec.json (generated from the real
+          # AAR, so it is grounded in the actual generated API).
+          # `python3` is the guaranteed interpreter on GitHub's ubuntu runners;
+          # python (without the 3) is not always present.
+          python3 scripts/verify_libbox_api.py "$tmp/classes.jar" scripts/libbox_api_spec.json
+          echo 'libbox.aar verified: archive OK, 4 ABIs present, API surface confirmed.'
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4

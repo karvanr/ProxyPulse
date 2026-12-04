@@ -21,3 +21,4 @@ debug.keystore
 # scripts/build_libbox.sh; never commit the binary.
 app/libs/libbox.aar
 .libbox-build/
+__pycache__/
