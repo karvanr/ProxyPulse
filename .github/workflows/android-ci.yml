@@ -216,7 +216,11 @@ jobs:
             javap -classpath "$tmp/classes.jar" "$cls" > "$tmp/api.txt" 2>/dev/null \
               || { echo "ERROR: class $cls not found in classes.jar" >&2; exit 1; }
             for pat in "$@"; do
-              grep -Eq "(^| )(public |protected |private |static |final |abstract )*${pat}[ ]*$" "$tmp/api.txt" \
+              # gomobile-generated methods are declared
+              #   public final native <return> name(params);
+              # so the modifier prefix must allow `native` (and synchronized),
+              # while still anchoring the exact `return name(params);` tail.
+              grep -Eq "(^| )(public |protected |private |static |final |native |synchronized |abstract |transient |volatile )*${pat}[ ]*$" "$tmp/api.txt" \
                 || { echo "ERROR: $cls is missing required API: $pat" >&2; cat "$tmp/api.txt"; exit 1; }
             done
           }
