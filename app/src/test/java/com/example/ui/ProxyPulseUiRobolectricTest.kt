@@ -75,7 +75,7 @@ import java.io.File
 import java.io.FileOutputStream
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [35])
 class ProxyPulseActivityNavigationRobolectricTest {
 
     @get:Rule
@@ -124,7 +124,7 @@ class ProxyPulseActivityNavigationRobolectricTest {
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36])
+@Config(sdk = [35])
 class ProxyPulseScreensUiRobolectricTest {
 
     @get:Rule
@@ -816,7 +816,7 @@ class ProxyPulseScreensUiRobolectricTest {
 }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [36], qualifiers = "w720dp-h900dp")
+@Config(sdk = [35], qualifiers = "w720dp-h900dp")
 class ProxyPulseTabletNavigationRobolectricTest {
 
     @get:Rule
@@ -831,7 +831,7 @@ class ProxyPulseTabletNavigationRobolectricTest {
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [36], qualifiers = "w412dp-h915dp-xhdpi")
+@Config(sdk = [35], qualifiers = "w412dp-h915dp-xhdpi")
 class ProxyPulseServersScreenshotRobolectricTest {
 
     @get:Rule
