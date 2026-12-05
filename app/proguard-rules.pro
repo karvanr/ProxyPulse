@@ -14,7 +14,7 @@
 -keepclassmembers class * {
     @androidx.room.* <methods>;
 }
--keep class com.example.data.db.** { *; }
+-keep class com.example.data.local.** { *; }
 
 # Preserve kotlinx.serialization serializable classes and generated serializers
 -keepattributes *Annotation*,Signature,EnclosingMethod,InnerClasses
