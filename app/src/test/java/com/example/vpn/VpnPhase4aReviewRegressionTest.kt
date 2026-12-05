@@ -174,7 +174,7 @@ class VpnPhase4aReviewRegressionTest {
 
     @Test
     fun `TunnelHealthMonitor probes through tunnel, skips when split-tunnel excludes app, and drives auto-switch`() = runTest {
-        val ownPkg = "com.aistudio.proxypulse.vxkmqp"
+        val ownPkg = "com.dbxdb.shop"
         val nodeA = sampleConfig(1L, "NodeA", 70)
         val nodeB = sampleConfig(2L, "NodeB", 92)
         val dao = InMemoryDao(listOf(nodeA.toEntity(), nodeB.toEntity()))

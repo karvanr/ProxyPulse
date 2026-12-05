@@ -1,4 +1,4 @@
-# Real-Device VPN Verification — ProxyPulse
+﻿# Real-Device VPN Verification â€” ProxyPulse
 
 Read-only procedure for verifying the genuine sing-box tunnel on a physical
 Android device. CI only proves the code **builds**; this proves the VPN actually
@@ -21,8 +21,8 @@ observed on a real handset.
   Shadowsocks, ShadowsocksR, SOCKS5, Hysteria2, TUIC, and Telegram MTProto.
 - A URL/network you can use as an end-to-end reachability check.
 
-> Package under test: `com.aistudio.proxypulse.vxkmqp` (`versionName 1.0`,
-> `versionCode 1`). This is an AI-Studio placeholder id — confirm you install the
+> Package under test: `com.dbxdb.shop` (`versionName 1.0`,
+> `versionCode 1`). This is an AI-Studio placeholder id â€” confirm you install the
 > build you just tested before drawing conclusions.
 
 ## 2. Install
@@ -31,7 +31,7 @@ observed on a real handset.
 adb devices                 # confirm the device is attached and authorized
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell pm list packages | findstr proxypulse
-# expected: package:com.aistudio.proxypulse.vxkmqp
+# expected: package:com.dbxdb.shop
 ```
 
 ## 3. Grant the VPN permission
@@ -39,9 +39,9 @@ adb shell pm list packages | findstr proxypulse
 Android gates every `VpnService` behind a one-time system consent dialog
 (`VpnService.prepare()` in `AndroidVpnServiceController.kt`).
 
-1. Launch the app: `adb shell monkey -p com.aistudio.proxypulse.vxkmqp 1`
+1. Launch the app: `adb shell monkey -p com.dbxdb.shop 1`
 2. Start the first connection from the Home screen.
-3. A system dialog titled “Connection request” appears. **Tap OK.**
+3. A system dialog titled â€œConnection requestâ€ appears. **Tap OK.**
    - Cancelling it leaves `prepare()` returning a non-null intent, and the
      connect will not proceed.
 
@@ -59,7 +59,7 @@ Android gates every `VpnService` behind a one-time system consent dialog
 2. Verify the foreground notification appears and reflects the state.
 3. Confirm the service is alive:
    ```bash
-   adb shell dumpsys activity services com.aistudio.proxypulse.vxkmqp | findstr ProxyVpnService
+   adb shell dumpsys activity services com.dbxdb.shop | findstr ProxyVpnService
    ```
 
 ## 5. Verify the TUN interface exists
@@ -87,7 +87,7 @@ use the shell:
 adb shell "curl -s https://api.ipify.org || wget -qO- https://api.ipify.org"
 ```
 
-- Compare against the device IP with the VPN **off** — they must differ if the
+- Compare against the device IP with the VPN **off** â€” they must differ if the
   proxy exit is remote.
 - In a browser on the device, load a site and confirm it renders.
 
@@ -110,7 +110,7 @@ failures and can trigger AutoSwitch.
 2. Confirm cleanup:
    ```bash
    adb shell ip addr show tun0    # tun0 gone
-   adb shell dumpsys activity services com.aistudio.proxypulse.vxkmqp
+   adb shell dumpsys activity services com.dbxdb.shop
    ```
    The foreground service and notification must be gone
    (`stopForegroundAndCancelNotification()` cancels the observer job and the
@@ -121,15 +121,15 @@ failures and can trigger AutoSwitch.
 
 | Check | Expected | Pass |
 |---|---|---|
-| Install | package present | ☐ |
-| VPN permission dialog | appears once, OK | ☐ |
-| Foreground notification | visible while connected | ☐ |
-| `tun0` interface | present with configured address | ☐ |
-| Routes | point at tun0 | ☐ |
-| External IP | matches proxy exit | ☐ |
-| Browser page load | renders | ☐ |
-| Dead-server → Degraded / AutoSwitch | observed | ☐ |
-| Disconnect cleanup | tun0 + notification gone | ☐ |
+| Install | package present | â˜ |
+| VPN permission dialog | appears once, OK | â˜ |
+| Foreground notification | visible while connected | â˜ |
+| `tun0` interface | present with configured address | â˜ |
+| Routes | point at tun0 | â˜ |
+| External IP | matches proxy exit | â˜ |
+| Browser page load | renders | â˜ |
+| Dead-server â†’ Degraded / AutoSwitch | observed | â˜ |
+| Disconnect cleanup | tun0 + notification gone | â˜ |
 
 Record actual observations next to each row. Only after all rows pass may the
 VPN be described as working on-device.
@@ -141,7 +141,7 @@ VPN be described as working on-device.
 - **Notification missing on Android 13+:** POST_NOTIFICATIONS is requested;
   verify the notification permission is granted.
 - **tun0 present but no traffic:** the config (address/routes/DNS) or the
-  upstream server may be wrong — capture the generated sing-box config and
+  upstream server may be wrong â€” capture the generated sing-box config and
   validate with `sing-box check`.
 - **Degraded never recovers / never triggers AutoSwitch:** capture
   `TunnelHealthMonitor` probe URL and results via `logcat`.
