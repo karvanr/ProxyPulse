@@ -307,8 +307,11 @@
     <string name="settings_theme_system">النظام</string>
     <string name="settings_theme_light">فاتح</string>
     <string name="settings_theme_dark">داكن</string>
+    <string name="settings_theme_amoled">AMOLED (أسود خالص)</string>
     <string name="settings_dynamic_color">الألوان الديناميكية</string>
     <string name="settings_dynamic_color_desc">مطابقة ألوان خلفية النظام في أندرويد 12+</string>
+    <string name="settings_reduce_animations">تقليل الحركات</string>
+    <string name="settings_reduce_animations_desc">تقليل الحركة لتوفير البطارية وتقليل حساسية الحركة</string>
 
     <string name="settings_kill_switch">مفتاح الإيقاف (Kill Switch)</string>
     <string name="settings_kill_switch_desc">حظر حركة المرور غير المشفرة عند انقطاع النفق أو تبديله</string>

@@ -295,8 +295,11 @@
     <string name="settings_theme_system">سیستم</string>
     <string name="settings_theme_light">روشن</string>
     <string name="settings_theme_dark">تیره</string>
+    <string name="settings_theme_amoled">AMOLED (سیاه خالص)</string>
     <string name="settings_dynamic_color">رنگ پویا</string>
     <string name="settings_dynamic_color_desc">هماهنگی رنگ با تصویر زمینه در اندروید ۱۲ و بالاتر</string>
+    <string name="settings_reduce_animations">کاهش انیمیشن‌ها</string>
+    <string name="settings_reduce_animations_desc">به‌حداقل رساندن حرکت برای صرفه‌جویی باتری و کاهش حساسیت به حرکت</string>
 
     <string name="settings_kill_switch">کیل‌سوئیچ</string>
     <string name="settings_kill_switch_desc">مسدودسازی ترافیک بدون تونل هنگام قطع یا تعویض سرور</string>

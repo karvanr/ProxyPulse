@@ -162,6 +162,7 @@ fun SettingsRouteScreen(
         onSetCalendar = viewModel::setCalendarMode,
         onSetTheme = viewModel::setThemeMode,
         onSetDynamicColor = viewModel::setDynamicColor,
+        onSetReduceAnimations = viewModel::setReduceAnimations,
         onSetKillSwitch = viewModel::setKillSwitchEnabled,
         onSetAutoSwitch = viewModel::setAutoSwitchEnabled,
         onSaveDns = viewModel::saveDnsSettings,
@@ -202,6 +203,7 @@ fun SettingsScreen(
     onSetCalendar: (CalendarMode) -> Unit,
     onSetTheme: (ThemeMode) -> Unit,
     onSetDynamicColor: (Boolean) -> Unit,
+    onSetReduceAnimations: (Boolean) -> Unit,
     onSetKillSwitch: (Boolean) -> Unit,
     onSetAutoSwitch: (Boolean) -> Unit,
     onSaveDns: (String, String, Boolean, Boolean) -> Unit,
@@ -310,6 +312,7 @@ fun SettingsScreen(
                                 ThemeMode.SYSTEM -> stringResource(R.string.settings_theme_system)
                                 ThemeMode.LIGHT -> stringResource(R.string.settings_theme_light)
                                 ThemeMode.DARK -> stringResource(R.string.settings_theme_dark)
+                                ThemeMode.AMOLED -> stringResource(R.string.settings_theme_amoled)
                             },
                             onClick = { showThemeDialog = true },
                             testTag = "settings_theme_row"
@@ -324,6 +327,14 @@ fun SettingsScreen(
                                 testTag = "settings_dynamic_color_toggle"
                             )
                         }
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        SettingsSwitchRow(
+                            title = stringResource(R.string.settings_reduce_animations),
+                            subtitle = stringResource(R.string.settings_reduce_animations_desc),
+                            checked = settings.reduceAnimations,
+                            onCheckedChange = onSetReduceAnimations,
+                            testTag = "settings_reduce_animations_toggle"
+                        )
                     }
                 }
 
@@ -924,7 +935,8 @@ fun SettingsScreen(
             options = listOf(
                 ThemeMode.SYSTEM to stringResource(R.string.settings_theme_system),
                 ThemeMode.LIGHT to stringResource(R.string.settings_theme_light),
-                ThemeMode.DARK to stringResource(R.string.settings_theme_dark)
+                ThemeMode.DARK to stringResource(R.string.settings_theme_dark),
+                ThemeMode.AMOLED to stringResource(R.string.settings_theme_amoled)
             ),
             selected = settings.themeMode,
             onSelect = { onSetTheme(it); showThemeDialog = false },

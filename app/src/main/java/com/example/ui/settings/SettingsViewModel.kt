@@ -238,6 +238,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { userPreferencesRepository.setDynamicColor(enabled) }
     }
 
+    fun setReduceAnimations(enabled: Boolean) {
+        viewModelScope.launch { userPreferencesRepository.setReduceAnimations(enabled) }
+    }
+
     fun setKillSwitchEnabled(enabled: Boolean) {
         viewModelScope.launch { userPreferencesRepository.setKillSwitchEnabled(enabled) }
     }

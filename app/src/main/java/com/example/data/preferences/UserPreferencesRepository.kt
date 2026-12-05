@@ -33,7 +33,8 @@ private val Context.userPrefsDataStore: DataStore<Preferences> by preferencesDat
 enum class ThemeMode {
     SYSTEM,
     LIGHT,
-    DARK
+    DARK,
+    AMOLED
 }
 
 data class UserSettings(
@@ -88,6 +89,9 @@ data class UserSettings(
     val weightPacketLoss: Int = 20,
     val weightStability: Int = 15,
     val weightUpload: Int = 10,
+    // Accessibility: when true, non-essential motion (connection glow, selection,
+    // sync shimmer) is suppressed to reduce battery use and motion sensitivity.
+    val reduceAnimations: Boolean = false,
     // Repository selector, upgrade-safe built-in seeding, and optional GitHub mirror
     val useAllRepositories: Boolean = true,
     val selectedBuiltInRepos: Set<String> = DEFAULT_SELECTED_BUILT_IN_REPOS,
@@ -176,6 +180,7 @@ class UserPreferencesRepository internal constructor(
         val WEIGHT_PACKET_LOSS = intPreferencesKey("weight_packet_loss")
         val WEIGHT_STABILITY = intPreferencesKey("weight_stability")
         val WEIGHT_UPLOAD = intPreferencesKey("weight_upload")
+        val REDUCE_ANIMATIONS = booleanPreferencesKey("reduce_animations")
         val USE_ALL_REPOSITORIES = booleanPreferencesKey("use_all_repositories")
         val SELECTED_BUILT_IN_REPOS = stringPreferencesKey("selected_built_in_repos")
         val SEEDED_BUILT_IN_GROUPS = stringPreferencesKey("seeded_built_in_groups")
@@ -274,6 +279,7 @@ class UserPreferencesRepository internal constructor(
             weightPacketLoss = (prefs[Keys.WEIGHT_PACKET_LOSS] ?: 20).coerceIn(0, 100),
             weightStability = (prefs[Keys.WEIGHT_STABILITY] ?: 15).coerceIn(0, 100),
             weightUpload = (prefs[Keys.WEIGHT_UPLOAD] ?: 10).coerceIn(0, 100),
+            reduceAnimations = prefs[Keys.REDUCE_ANIMATIONS] ?: false,
             useAllRepositories = prefs[Keys.USE_ALL_REPOSITORIES] ?: true,
             selectedBuiltInRepos = selectedRepos,
             seededBuiltInGroups = seededGroups,
@@ -349,6 +355,10 @@ class UserPreferencesRepository internal constructor(
 
     suspend fun setDynamicColor(enabled: Boolean) {
         dataStore.edit { it[Keys.DYNAMIC_COLOR] = enabled }
+    }
+
+    suspend fun setReduceAnimations(enabled: Boolean) {
+        dataStore.edit { it[Keys.REDUCE_ANIMATIONS] = enabled }
     }
 
     suspend fun setTestConcurrency(concurrency: Int) {

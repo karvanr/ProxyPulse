@@ -65,12 +65,13 @@ class MainActivity : AppCompatActivity() {
             val darkTheme = when (settings.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
-                ThemeMode.DARK -> true
+                ThemeMode.DARK, ThemeMode.AMOLED -> true
             }
+            val isAmoled = settings.themeMode == ThemeMode.AMOLED
             val layoutDirection = localeManager.resolveLayoutDirection(settings.language)
 
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-                ProxyPulseTheme(darkTheme = darkTheme, dynamicColor = settings.dynamicColor) {
+                ProxyPulseTheme(darkTheme = darkTheme, dynamicColor = settings.dynamicColor, amoled = isAmoled) {
                     ProxyPulseAppScaffold(
                         settings = settings,
                         onRequestVpnPermission = {

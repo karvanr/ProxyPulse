@@ -118,6 +118,7 @@ private val LightColorScheme = lightColorScheme(
 fun ProxyPulseTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
+    amoled: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val colorScheme = when {
@@ -125,6 +126,7 @@ fun ProxyPulseTheme(
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
+        darkTheme && amoled -> AmoledColorScheme
         darkTheme -> DarkColorScheme
         else -> LightColorScheme
     }
@@ -139,3 +141,17 @@ fun ProxyPulseTheme(
         )
     }
 }
+
+/**
+ * Pure-black AMOLED variant: identical accents to [DarkColorScheme] but with true
+ * black (`#000000`) surfaces so OLED pixels stay fully off, saving battery.
+ */
+private val AmoledColorScheme = DarkColorScheme.copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceContainerLow = Color(0xFF0A0A0A),
+    surfaceContainer = Color(0xFF0D0D0D),
+    surfaceContainerHigh = Color(0xFF141414),
+    surfaceVariant = Color(0xFF161616),
+    outlineVariant = Color(0xFF242424)
+)

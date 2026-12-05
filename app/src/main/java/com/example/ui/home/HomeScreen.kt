@@ -1,6 +1,7 @@
 package com.example.ui.home
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -364,6 +365,7 @@ fun HomeScreen(
                     elapsedMs = elapsedMs,
                     language = language,
                     numerals = numerals,
+                    reduceAnimations = uiState.settings.reduceAnimations,
                     onPrimaryConnectToggle = onPrimaryConnectToggle
                 )
 
@@ -405,6 +407,7 @@ private fun HeroConnectionCard(
     elapsedMs: Long,
     language: AppLanguage,
     numerals: NumeralsMode,
+    reduceAnimations: Boolean,
     onPrimaryConnectToggle: () -> Unit
 ) {
     val context = LocalContext.current
@@ -423,7 +426,12 @@ private fun HeroConnectionCard(
             is VpnState.Error -> pulse.danger
             VpnState.Disconnected -> MaterialTheme.colorScheme.primary
         },
-        animationSpec = tween(durationMillis = 300),
+        // Reduce Animations: snap instantly instead of tweening the color transition.
+        animationSpec = if (reduceAnimations) {
+            snap()
+        } else {
+            tween(durationMillis = 300)
+        },
         label = "hero_accent"
     )
 

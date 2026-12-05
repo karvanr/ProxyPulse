@@ -295,8 +295,11 @@
     <string name="settings_theme_system">سیستەم</string>
     <string name="settings_theme_light">ڕووناک</string>
     <string name="settings_theme_dark">تاریک</string>
+    <string name="settings_theme_amoled">AMOLED (ڕەشی تەواو)</string>
     <string name="settings_dynamic_color">ڕەنگی جووڵاو</string>
     <string name="settings_dynamic_color_desc">گونجاندنی ڕەنگ لەگەڵ پاشبنەمای ئەندرۆید ١٢+</string>
+    <string name="settings_reduce_animations">کەمکردنی جوڵەکان</string>
+    <string name="settings_reduce_animations_desc">کەمکردنی جووڵە بۆ پاراستنی باتری و کەمکردنی هەستیاری جووڵە</string>
 
     <string name="settings_kill_switch">کوژێنەری خۆکار</string>
     <string name="settings_kill_switch_desc">ڕاگرتنی هاتوچۆی بێ کۆدکردن لە کاتی پچڕان یان گۆڕینی تونێل</string>

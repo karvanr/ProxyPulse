@@ -295,8 +295,11 @@
     <string name="settings_theme_system">Pergal</string>
     <string name="settings_theme_light">Ronahî</string>
     <string name="settings_theme_dark">Tarî</string>
+    <string name="settings_theme_amoled">AMOLED (reş ên temam)</string>
     <string name="settings_dynamic_color">Rengê Dînamîk</string>
     <string name="settings_dynamic_color_desc">Li Android 12+ rengên paşxaneyê bişopîne</string>
+    <string name="settings_reduce_animations">Kêmkirina tevgeran</string>
+    <string name="settings_reduce_animations_desc">Kêmkirina tevgerê ji bo xilaskirina batêriyê û kêmkirina hestyariya tevgerê</string>
 
     <string name="settings_kill_switch">Kill Switch</string>
     <string name="settings_kill_switch_desc">Dema tunel qut bibe an biguhere trafîka bê şîfre asteng bike</string>
