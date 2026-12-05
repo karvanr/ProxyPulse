@@ -107,6 +107,15 @@
     <string name="home_add_config">افزودن کانفیگ</string>
     <string name="home_tap_to_connect">برای اتصال ضربه بزنید</string>
     <string name="home_tap_to_disconnect">برای قطع اتصال ضربه بزنید</string>
+    <string name="profile_title">گروه مخزن</string>
+    <string name="profile_sync_idle">هنوز همگام‌سازی نشده</string>
+    <string name="profile_sync_preparing">در حال آماده‌سازی همگام‌سازی…</string>
+    <string name="profile_sync_waiting_network">در انتظار شبکه</string>
+    <string name="profile_sync_sources">همگام‌سازی منابع %1$s/%2$s</string>
+    <string name="profile_sync_completed">همگام‌سازی شد</string>
+    <string name="profile_sync_failed">همگام‌سازی ناموفق</string>
+    <string name="profile_config_count">%1$s کانفیگ · %2$s فعال</string>
+    <string name="profile_refresh">به‌روزرسانی منابع</string>
     <string name="home_upload_speed">آپلود</string>
     <string name="home_download_speed">دانلود</string>
     <string name="home_total_uploaded">کل آپلود</string>

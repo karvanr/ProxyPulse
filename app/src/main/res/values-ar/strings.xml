@@ -119,6 +119,15 @@
     <string name="home_add_config">إضافة إعداد</string>
     <string name="home_tap_to_connect">انقر للاتصال</string>
     <string name="home_tap_to_disconnect">انقر لقطع الاتصال</string>
+    <string name="profile_title">مجموعة المستودعات</string>
+    <string name="profile_sync_idle">لم تتم المزامنة بعد</string>
+    <string name="profile_sync_preparing">جارٍ تحضير المزامنة…</string>
+    <string name="profile_sync_waiting_network">بانتظار الشبكة</string>
+    <string name="profile_sync_sources">مزامنة المصادر %1$s/%2$s</string>
+    <string name="profile_sync_completed">تمت المزامنة</string>
+    <string name="profile_sync_failed">فشلت المزامنة</string>
+    <string name="profile_config_count">%1$s إعداد · %2$s مفعّل</string>
+    <string name="profile_refresh">تحديث المصادر</string>
     <string name="home_upload_speed">الرفع</string>
     <string name="home_download_speed">التنزيل</string>
     <string name="home_total_uploaded">إجمالي الرفع</string>

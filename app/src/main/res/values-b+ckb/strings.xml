@@ -107,6 +107,15 @@
     <string name="home_add_config">زیادکردنی کۆنفگ</string>
     <string name="home_tap_to_connect">بۆ پەیوەستبوون دابگرە</string>
     <string name="home_tap_to_disconnect">بۆ پچڕاندن دابگرە</string>
+    <string name="profile_title">گرووپی سەرچاوەکان</string>
+    <string name="profile_sync_idle">هێشتا هاوکات نەکراوە</string>
+    <string name="profile_sync_preparing">ئامادەکردنی هاوکات…</string>
+    <string name="profile_sync_waiting_network">چاوەڕوانی تۆڕ</string>
+    <string name="profile_sync_sources">هاوکاتکردنی سەرچاوەکان %1$s/%2$s</string>
+    <string name="profile_sync_completed">هاوکات کرا</string>
+    <string name="profile_sync_failed">هاوکات سەرکەوتوو نەبوو</string>
+    <string name="profile_config_count">%1$s کۆنفگ · %2$s چالاک</string>
+    <string name="profile_refresh">نوێکردنەوەی سەرچاوەکان</string>
     <string name="home_upload_speed">بارکردن</string>
     <string name="home_download_speed">داگرتن</string>
     <string name="home_total_uploaded">کۆی بارکردن</string>

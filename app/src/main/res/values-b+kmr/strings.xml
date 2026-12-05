@@ -107,6 +107,15 @@
     <string name="home_add_config">Konfig ûrage bike</string>
     <string name="home_tap_to_connect">Ji bo girêdanê bitikîne</string>
     <string name="home_tap_to_disconnect">Ji bo qutkirinê bitikîne</string>
+    <string name="profile_title">Koma depoyan</string>
+    <string name="profile_sync_idle">Hîn hevaheng nekirî</string>
+    <string name="profile_sync_preparing">Amadekirina hevahengê…</string>
+    <string name="profile_sync_waiting_network">Li benda torê</string>
+    <string name="profile_sync_sources">Hevahengkirina çavkaniyan %1$s/%2$s</string>
+    <string name="profile_sync_completed">Hevaheng kirî</string>
+    <string name="profile_sync_failed">Hevaheng têk çû</string>
+    <string name="profile_config_count">%1$s konfig · %2$s çalak</string>
+    <string name="profile_refresh">Nûkirina çavkaniyan</string>
     <string name="home_upload_speed">Barkirin</string>
     <string name="home_download_speed">Daxistin</string>
     <string name="home_total_uploaded">Tevahiya Barkirinê</string>

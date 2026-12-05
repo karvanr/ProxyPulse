@@ -116,6 +116,15 @@
     <string name="home_add_config">Add configuration</string>
     <string name="home_tap_to_connect">Tap to connect</string>
     <string name="home_tap_to_disconnect">Tap to disconnect</string>
+    <string name="profile_title">Repository Group</string>
+    <string name="profile_sync_idle">Not synced yet</string>
+    <string name="profile_sync_preparing">Preparing sync…</string>
+    <string name="profile_sync_waiting_network">Waiting for network</string>
+    <string name="profile_sync_sources">Syncing sources %1$s/%2$s</string>
+    <string name="profile_sync_completed">Synced</string>
+    <string name="profile_sync_failed">Sync failed</string>
+    <string name="profile_config_count">%1$s configs · %2$s enabled</string>
+    <string name="profile_refresh">Refresh sources</string>
     <string name="home_upload_speed">Upload</string>
     <string name="home_download_speed">Download</string>
     <string name="home_total_uploaded">Total Up</string>

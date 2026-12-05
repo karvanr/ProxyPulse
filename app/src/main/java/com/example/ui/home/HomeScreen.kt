@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.PowerSettingsNew
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Speed
@@ -104,6 +105,7 @@ import com.example.ui.theme.MonoMetricMediumStyle
 import com.example.vpn.TunnelHealthStatus
 import com.example.vpn.TunnelHealthUnavailableReason
 import com.example.vpn.VpnState
+import com.example.worker.StartupSyncPhase
 import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -348,6 +350,19 @@ fun HomeScreen(
                         )
                     }
                 }
+
+                // Hiddify-style horizontal profile / subscription card. Surfaces the
+                // active repository group, live sync status, config count, and a real
+                // refresh action. No invented traffic limits or expiry dates.
+                ProfileSubscriptionCard(
+                    syncPhase = uiState.startupState.syncPhase,
+                    totalServersCount = uiState.totalServersCount,
+                    enabledServersCount = uiState.enabledServersCount,
+                    language = language,
+                    numerals = numerals,
+                    onRefresh = onRetryStartupSync,
+                    onOpenSources = onNavigateToSources
+                )
 
                 // Startup Sync / Auto-Test / Auto-Connect Banner
                 StartupAutomationBanner(
@@ -1111,6 +1126,111 @@ private fun ProfileStatusPill(
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.Medium
             )
+        }
+    }
+}
+
+/**
+ * Hiddify-inspired horizontal profile / subscription card.
+ *
+ * Shows the live repository-group sync state and the number of available
+ * configurations — all from real state. Deliberately does NOT render
+ * subscription traffic limits or expiry dates because sing-box/libbox exposes
+ * no such data; inventing them would be misleading.
+ */
+@Composable
+private fun ProfileSubscriptionCard(
+    syncPhase: StartupSyncPhase,
+    totalServersCount: Int,
+    enabledServersCount: Int,
+    language: AppLanguage,
+    numerals: NumeralsMode,
+    onRefresh: () -> Unit,
+    onOpenSources: () -> Unit
+) {
+    val (statusText, isSyncing) = when (syncPhase) {
+        StartupSyncPhase.Idle ->
+            stringResource(R.string.profile_sync_idle) to false
+        StartupSyncPhase.Preparing,
+        StartupSyncPhase.CheckingConnection ->
+            stringResource(R.string.profile_sync_preparing) to true
+        StartupSyncPhase.WaitingForNetwork ->
+            stringResource(R.string.profile_sync_waiting_network) to false
+        is StartupSyncPhase.SynchronizingSources ->
+            stringResource(
+                R.string.profile_sync_sources,
+                NumberFormatter.formatInteger(syncPhase.completed.toLong(), language, numerals),
+                NumberFormatter.formatInteger(syncPhase.total.toLong(), language, numerals)
+            ) to true
+        is StartupSyncPhase.Completed,
+        is StartupSyncPhase.PartiallyCompleted ->
+            stringResource(R.string.profile_sync_completed) to false
+        is StartupSyncPhase.Failed ->
+            stringResource(R.string.profile_sync_failed) to false
+    }
+
+    val totalStr = NumberFormatter.formatInteger(totalServersCount.toLong(), language, numerals)
+    val enabledStr = NumberFormatter.formatInteger(enabledServersCount.toLong(), language, numerals)
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("home_profile_card")
+            .clickable { onOpenSources() },
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shape = RoundedCornerShape(18.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Dns,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(28.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.profile_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = statusText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isSyncing) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = stringResource(R.string.profile_config_count, totalStr, enabledStr),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            IconButton(
+                onClick = onRefresh,
+                modifier = Modifier
+                    .size(36.dp)
+                    .testTag("home_profile_refresh")
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Refresh,
+                    contentDescription = stringResource(R.string.profile_refresh),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
         }
     }
 }
