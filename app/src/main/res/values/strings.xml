@@ -112,6 +112,8 @@
     <string name="home_status_kill_switch">Kill Switch Blocking Traffic</string>
     <string name="home_connect">Connect</string>
     <string name="home_disconnect">Disconnect</string>
+    <string name="home_version_subtitle">v%1$s</string>
+    <string name="home_add_config">Add configuration</string>
     <string name="home_tap_to_connect">Tap to connect</string>
     <string name="home_tap_to_disconnect">Tap to disconnect</string>
     <string name="home_upload_speed">Upload</string>

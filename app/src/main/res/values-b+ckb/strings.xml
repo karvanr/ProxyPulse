@@ -103,6 +103,8 @@
     <string name="home_status_kill_switch">کوژێنەری خۆکار هاتوچۆی ڕاگرتووە</string>
     <string name="home_connect">پەیوەستبوون</string>
     <string name="home_disconnect">پچڕاندن</string>
+    <string name="home_version_subtitle">وەشان %1$s</string>
+    <string name="home_add_config">زیادکردنی کۆنفگ</string>
     <string name="home_tap_to_connect">بۆ پەیوەستبوون دابگرە</string>
     <string name="home_tap_to_disconnect">بۆ پچڕاندن دابگرە</string>
     <string name="home_upload_speed">بارکردن</string>

@@ -103,6 +103,8 @@
     <string name="home_status_kill_switch">کیل‌سوئیچ ترافیک را مسدود کرده است</string>
     <string name="home_connect">اتصال</string>
     <string name="home_disconnect">قطع اتصال</string>
+    <string name="home_version_subtitle">نسخه %1$s</string>
+    <string name="home_add_config">افزودن کانفیگ</string>
     <string name="home_tap_to_connect">برای اتصال ضربه بزنید</string>
     <string name="home_tap_to_disconnect">برای قطع اتصال ضربه بزنید</string>
     <string name="home_upload_speed">آپلود</string>

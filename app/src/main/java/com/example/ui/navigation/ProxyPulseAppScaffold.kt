@@ -214,6 +214,8 @@ fun ProxyPulseAppScaffold(
                                 },
                                 onNavigateToSources = { openServersSubTab(1) },
                                 onNavigateToTesting = { openServersSubTab(3) },
+                                onNavigateToAddConfig = { openServersSubTab(2) },
+                                onNavigateToSettings = { navigateTopLevel(SettingsRoute) },
                                 onRequestVpnPermission = onRequestVpnPermission
                             )
                         }

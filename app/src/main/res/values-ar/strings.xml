@@ -115,6 +115,8 @@
     <string name="home_status_kill_switch">مفتاح الإيقاف يحظر الحركة</string>
     <string name="home_connect">اتصال</string>
     <string name="home_disconnect">قطع الاتصال</string>
+    <string name="home_version_subtitle">الإصدار %1$s</string>
+    <string name="home_add_config">إضافة إعداد</string>
     <string name="home_tap_to_connect">انقر للاتصال</string>
     <string name="home_tap_to_disconnect">انقر لقطع الاتصال</string>
     <string name="home_upload_speed">الرفع</string>

@@ -103,6 +103,8 @@
     <string name="home_status_kill_switch">Kill Switch trafîkê asteng dike</string>
     <string name="home_connect">Girêde</string>
     <string name="home_disconnect">Qut bike</string>
+    <string name="home_version_subtitle">versiyon %1$s</string>
+    <string name="home_add_config">Konfig ûrage bike</string>
     <string name="home_tap_to_connect">Ji bo girêdanê bitikîne</string>
     <string name="home_tap_to_disconnect">Ji bo qutkirinê bitikîne</string>
     <string name="home_upload_speed">Barkirin</string>
