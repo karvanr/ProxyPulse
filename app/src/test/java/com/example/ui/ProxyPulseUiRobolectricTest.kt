@@ -85,7 +85,7 @@ class ProxyPulseActivityNavigationRobolectricTest {
     fun `main activity launches dashboard and switches across three top level tabs and server subtabs`() {
         composeRule.onNodeWithTag("bottom_navigation_bar").assertIsDisplayed()
         composeRule.onNodeWithTag("home_hero_card").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_connect_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_connect_button").performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithTag("nav_servers").performClick()
         composeRule.onNodeWithTag("servers_subtab_servers").assertIsDisplayed()
@@ -231,7 +231,7 @@ class ProxyPulseScreensUiRobolectricTest {
         }
 
         composeRule.onNodeWithTag("home_startup_banner").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_connect_button").assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("home_connect_button").performScrollTo().assertIsDisplayed().performClick()
         assertTrue(toggled)
         composeRule.onNodeWithTag("home_duration_value").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("home_selected_server_card").performScrollTo().assertIsDisplayed()
