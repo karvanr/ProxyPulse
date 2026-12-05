@@ -784,6 +784,7 @@ class ProxyPulseScreensUiRobolectricTest {
                     onSetCalendar = {},
                     onSetTheme = {},
                     onSetDynamicColor = {},
+                    onSetReduceAnimations = {},
                     onSetKillSwitch = { killSwitchVal = it },
                     onSetAutoSwitch = {},
                     onSaveDns = { _, _, _, _ -> },
