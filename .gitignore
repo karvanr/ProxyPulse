@@ -16,6 +16,10 @@
 local.properties
 .env
 debug.keystore
+my-upload-key.jks
+my-release-key.jks
+*.jks
+*.keystore
 
 # Native sing-box core: built reproducibly in CI (android-ci.yml) or via
 # scripts/build_libbox.sh; never commit the binary.
