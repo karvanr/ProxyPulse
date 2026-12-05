@@ -158,6 +158,8 @@ fun HomeRouteScreen(
         onNavigateToServerDetail = onNavigateToServerDetail,
         onNavigateToSources = onNavigateToSources,
         onNavigateToTesting = onNavigateToTesting,
+        onNavigateToAddConfig = onNavigateToAddConfig,
+        onNavigateToSettings = onNavigateToSettings,
         onRetryStartupSync = viewModel::retryStartupSync,
         onDismissStartupBanner = viewModel::dismissStartupBanner,
         onAcceptAutoConnectConsent = viewModel::acceptAutoConnectConsent,
@@ -166,7 +168,10 @@ fun HomeRouteScreen(
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(
+    ExperimentalLayoutApi::class,
+    ExperimentalMaterial3Api::class
+)
 @Composable
 fun HomeScreen(
     uiState: HomeUiState,
@@ -178,6 +183,8 @@ fun HomeScreen(
     onNavigateToServerDetail: (Long) -> Unit,
     onNavigateToSources: () -> Unit,
     onNavigateToTesting: () -> Unit,
+    onNavigateToAddConfig: () -> Unit,
+    onNavigateToSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onRetryStartupSync: () -> Unit = {},
     onDismissStartupBanner: () -> Unit = {},
