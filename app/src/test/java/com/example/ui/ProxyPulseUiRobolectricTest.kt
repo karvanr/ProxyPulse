@@ -222,7 +222,9 @@ class ProxyPulseScreensUiRobolectricTest {
                         onNavigateToServers = {},
                         onNavigateToServerDetail = {},
                         onNavigateToSources = {},
-                        onNavigateToTesting = {}
+                        onNavigateToTesting = {},
+                        onNavigateToAddConfig = {},
+                        onNavigateToSettings = {}
                     )
                 }
             }
@@ -262,6 +264,8 @@ class ProxyPulseScreensUiRobolectricTest {
                     onNavigateToServerDetail = {},
                     onNavigateToSources = {},
                     onNavigateToTesting = {},
+                    onNavigateToAddConfig = {},
+                    onNavigateToSettings = {},
                     onAcceptAutoConnectConsent = { accepted = true }
                 )
             }
