@@ -488,6 +488,10 @@
     <string name="servers_filter_max_ping_any">هەر پینگێک</string>
     <string name="servers_filter_max_ping_value">&lt;= %1$s ملچ</string>
     <string name="servers_sort_best">باشترین</string>
+    <string name="servers_auto_best_title">خۆکار — باشترین ڕاژە</string>
+    <string name="servers_auto_best_empty">هێشتا ڕاژەی پەسەندکراو بوونی نییە</string>
+    <string name="servers_unknown_country">نەزانراو</string>
+    <string name="servers_latency_unknown">تاق‌نەکراوە</string>
     <string name="servers_sort_download">داگرتن</string>
     <string name="servers_sort_upload">بارکردن</string>
     <string name="servers_sort_last_tested">دوایین تاقیکردنەوە</string>

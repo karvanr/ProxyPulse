@@ -353,6 +353,25 @@ fun ServersAllTab(
                 contentPadding = PaddingValues(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // AUTO — Best Server: surfaces the existing automatic best-server
+                // selection engine. The top entry of the COMPOSITE_BEST-sorted list
+                // is the ranked winner; tapping it activates that real config via
+                // the normal activation path (no separate ranking algorithm).
+                val autoBest = uiState.filteredConfigs.firstOrNull()
+                item(key = "auto_best_server") {
+                    AutoBestServerCard(
+                        config = autoBest,
+                        compositeScore = autoBest?.let {
+                            uiState.compositeScoresById[it.id]
+                        },
+                        isActiveSession = autoBest != null &&
+                            activeSessionId == autoBest.id,
+                        language = language,
+                        appLocale = appLocale,
+                        numeralsMode = numeralsMode,
+                        onSelect = { cfg -> onActivateServer(cfg) }
+                    )
+                }
                 items(
                     items = uiState.filteredConfigs,
                     key = { it.id }
@@ -392,6 +411,99 @@ private fun sortLabelRes(sortBy: ServerSortBy): Int = when (sortBy) {
     ServerSortBy.PROTOCOL -> R.string.servers_sort_protocol
     ServerSortBy.LAST_TESTED -> R.string.servers_sort_last_tested
     ServerSortBy.NEWEST -> R.string.servers_sort_newest
+}
+
+/**
+ * Hiddify-style "AUTO — Best Server" entry shown as the first item of the
+ * servers list. It surfaces the top-ranked config from the existing composite
+ * scoring engine (no separate ranking logic) and activates that real config
+ * through the standard activation path.
+ */
+@Composable
+private fun AutoBestServerCard(
+    config: ProxyConfig?,
+    compositeScore: Int?,
+    isActiveSession: Boolean,
+    language: AppLanguage,
+    appLocale: Locale,
+    numeralsMode: NumeralsMode,
+    onSelect: (ProxyConfig) -> Unit
+) {
+    val pulse = LocalPulseColors.current
+    val enabled = config != null
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("servers_auto_best")
+            .then(
+                if (enabled) {
+                    Modifier.clickable { onSelect(config) }
+                } else {
+                    Modifier
+                }
+            ),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isActiveSession) {
+                pulse.healthyContainer
+            } else {
+                MaterialTheme.colorScheme.primaryContainer
+            }
+        ),
+        border = BorderStroke(
+            1.dp,
+            if (isActiveSession) pulse.healthy else MaterialTheme.colorScheme.primary
+        ),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.AutoAwesome,
+                contentDescription = null,
+                tint = if (isActiveSession) pulse.healthy else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(26.dp)
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.servers_auto_best_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = if (config != null) {
+                        val country = CountryFlagDetector.displayCountryName(
+                            config.exitCountryCode ?: config.hostCountryCode
+                                ?: config.countryCode,
+                            appLocale
+                        ) ?: stringResource(R.string.servers_unknown_country)
+                        val flag = CountryFlagDetector.flagForCountryCode(
+                            config.exitCountryCode ?: config.hostCountryCode
+                                ?: config.countryCode
+                        ).orEmpty()
+                        val latency = config.lastLatencyMs?.let {
+                            NumberFormatter.formatInteger(it.toLong(), language, numeralsMode) + "ms"
+                        } ?: stringResource(R.string.servers_latency_unknown)
+                        "$flag $country • ${config.protocol} • $latency"
+                    } else {
+                        stringResource(R.string.servers_auto_best_empty)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (config != null && compositeScore != null) {
+                LatencyBadge(latencyMs = config.lastLatencyMs ?: Int.MAX_VALUE)
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

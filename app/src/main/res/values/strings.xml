@@ -498,6 +498,10 @@
     <string name="servers_filter_max_ping_any">Any Ping</string>
     <string name="servers_filter_max_ping_value">&lt;= %1$s ms</string>
     <string name="servers_sort_best">Best</string>
+    <string name="servers_auto_best_title">AUTO — Best Server</string>
+    <string name="servers_auto_best_empty">No eligible verified server yet</string>
+    <string name="servers_unknown_country">Unknown</string>
+    <string name="servers_latency_unknown">Not tested</string>
     <string name="servers_sort_download">Download</string>
     <string name="servers_sort_upload">Upload</string>
     <string name="servers_sort_last_tested">Last Tested</string>

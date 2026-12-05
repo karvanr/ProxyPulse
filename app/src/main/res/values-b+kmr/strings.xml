@@ -488,6 +488,10 @@
     <string name="servers_filter_max_ping_any">Her Pîng</string>
     <string name="servers_filter_max_ping_value">&lt;= %1$s ms</string>
     <string name="servers_sort_best">Herî Baş</string>
+    <string name="servers_auto_best_title">Xweber — Herî Baş Pêşkêş</string>
+    <string name="servers_auto_best_empty">Hîn pêşkêşa guncaw tune</string>
+    <string name="servers_unknown_country">Nenas</string>
+    <string name="servers_latency_unknown">Netestkirî</string>
     <string name="servers_sort_download">Daxistin</string>
     <string name="servers_sort_upload">Barkirin</string>
     <string name="servers_sort_last_tested">Ceribandina Dawî</string>

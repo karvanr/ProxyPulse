@@ -500,6 +500,10 @@
     <string name="servers_filter_max_ping_any">أي كمون</string>
     <string name="servers_filter_max_ping_value">&lt;= %1$s مللي ثانية</string>
     <string name="servers_sort_best">الأفضل</string>
+    <string name="servers_auto_best_title">تلقائي — أفضل خادم</string>
+    <string name="servers_auto_best_empty">لا يوجد خادم مُوثّق مؤهل بعد</string>
+    <string name="servers_unknown_country">غير معروف</string>
+    <string name="servers_latency_unknown">غير مُختبر</string>
     <string name="servers_sort_download">التنزيل</string>
     <string name="servers_sort_upload">الرفع</string>
     <string name="servers_sort_last_tested">آخر اختبار</string>

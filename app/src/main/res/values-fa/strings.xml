@@ -488,6 +488,10 @@
     <string name="servers_filter_max_ping_any">همه پینگ‌ها</string>
     <string name="servers_filter_max_ping_value">&lt;= %1$s میلی‌ثانیه</string>
     <string name="servers_sort_best">بهترین</string>
+    <string name="servers_auto_best_title">خودکار — بهترین سرور</string>
+    <string name="servers_auto_best_empty">هنوز سرور تأییدشده‌ی واجد شرایطی نیست</string>
+    <string name="servers_unknown_country">نامشخص</string>
+    <string name="servers_latency_unknown">تست نشده</string>
     <string name="servers_sort_download">دانلود</string>
     <string name="servers_sort_upload">آپلود</string>
     <string name="servers_sort_last_tested">آخرین آزمایش</string>
