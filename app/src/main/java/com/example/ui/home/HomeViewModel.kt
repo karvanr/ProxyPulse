@@ -188,6 +188,15 @@ class HomeViewModel @Inject constructor(
         startupAutomationCoordinator.triggerAutoSelectAndConnectNow()
     }
 
+    /**
+     * Re-entry hook so entering the Dashboard guarantees the auto pipeline
+     * (sync -> test -> auto-connect best) has been kicked off. Safe to call
+     * repeatedly; the coordinator deduplicates per session.
+     */
+    fun ensureStartupAutomationStarted() {
+        startupAutomationCoordinator.startIfNeeded()
+    }
+
     private fun handleConnectResult(result: VpnConnectActionResult) {
         when (result) {
             VpnConnectActionResult.Started -> Unit

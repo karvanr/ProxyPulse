@@ -127,6 +127,16 @@ fun HomeRouteScreen(
         }
     }
 
+    // Belt-and-braces: Application.onCreate already kicks off the auto pipeline on a
+    // background dispatcher, but that launch can be delayed or superseded. Calling
+    // startIfNeeded() again here is safe because StartupAutomationCoordinator is
+    // idempotent per session (hasTriggeredSession guard) — whichever runs first wins
+    // and the other returns immediately. This guarantees entering the app always
+    // starts auto-sync -> auto-test -> auto-connect to the best verified server.
+    LaunchedEffect(Unit) {
+        viewModel.ensureStartupAutomationStarted()
+    }
+
     HomeScreen(
         uiState = uiState,
         snackbarHostState = snackbarHostState,
