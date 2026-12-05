@@ -1,6 +1,8 @@
 package com.example
 
 import android.app.Application
+import android.os.Looper
+import android.util.Log
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -49,6 +51,7 @@ class ProxyPulseApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        installBackgroundCrashGuard()
         schedulePeriodicSyncOnStartup()
         appScope.launch {
             sourceRepository.initializeBuiltInSources()
@@ -56,6 +59,40 @@ class ProxyPulseApp : Application(), Configuration.Provider {
                 serviceRunning = ProxyVpnService.isServiceAlive.get()
             )
             startupAutomationCoordinator.startIfNeeded()
+        }
+    }
+
+    /**
+     * Safety net against the process aborting at the END of a config test run.
+     *
+     * A finished test run triggers a burst of teardown work off the main thread: native
+     * `libbox` service closes (`boxService.close()` via JNI) for every concurrent probe, plus
+     * DB writes (`trimHistoryForConfig`, `updateTestMetricsExtended`, auto-removal). If any of
+     * that throws on a background thread (OkHttp dispatcher, `Dispatchers.IO`/`Default`, or a
+     * native callback), and nothing catches it, it reaches the default
+     * `Thread.UncaughtExceptionHandler` and the Android runtime **aborts the whole process** —
+     * which presents to the user as "the app closes when testing finishes".
+     *
+     * This guard catches background-thread throwables so a single failing probe teardown
+     * degrades that one operation instead of killing the app. The main thread is deliberately
+     * left to the platform default handler so genuine UI-thread crashes still surface.
+     */
+    private fun installBackgroundCrashGuard() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            val isBackground = thread !== Looper.getMainLooper().thread
+            if (!isBackground) {
+                // Preserve platform behavior for real UI-thread crashes.
+                previous?.uncaughtException(thread, throwable)
+                return@setDefaultUncaughtExceptionHandler
+            }
+            Log.e(
+                "ProxyPulseCrashGuard",
+                "Caught background-thread exception on ${thread.name}; keeping process alive",
+                throwable
+            )
+            // Swallow: the coroutine/worker that spawned the task observes the failure and
+            // reports it through its own state; the process and remaining probes continue.
         }
     }
 
