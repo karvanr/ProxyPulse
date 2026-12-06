@@ -9,10 +9,10 @@ import android.content.Context
  * to avoid memory pressure when probing multiple endpoints concurrently.
  */
 object ConcurrencyPolicy {
-    const val LOW_RAM_DEFAULT_CONCURRENCY = 6
-    const val STANDARD_DEFAULT_CONCURRENCY = 15
+    const val LOW_RAM_DEFAULT_CONCURRENCY = 2
+    const val STANDARD_DEFAULT_CONCURRENCY = 3
     const val MIN_CONCURRENCY = 1
-    const val MAX_CONCURRENCY = 50
+    const val MAX_CONCURRENCY = 3
 
     fun isLowRamDevice(context: Context): Boolean {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return false
