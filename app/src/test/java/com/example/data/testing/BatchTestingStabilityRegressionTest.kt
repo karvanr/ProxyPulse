@@ -46,6 +46,7 @@ import com.example.domain.model.ProxyProtocol
 import com.example.domain.model.SecurityType
 import com.example.domain.model.TransportType
 import com.example.domain.model.VerificationStatus
+import com.example.domain.testing.ConcurrencyPolicy
 import com.example.domain.testing.TestErrorReason
 import com.example.domain.testing.TestProgress
 import com.example.domain.testing.TestRunOptions
@@ -114,6 +115,16 @@ class BatchTestingStabilityRegressionTest {
     fun tearDownMainDispatcher() {
         Dispatchers.resetMain()
         mainExecutor.shutdownNow()
+    }
+
+    @Test
+    fun `concurrency policy never exceeds native sing-box probe capacity`() {
+        assertEquals(2, ConcurrencyPolicy.defaultConcurrency(isLowRam = true))
+        assertEquals(3, ConcurrencyPolicy.defaultConcurrency(isLowRam = false))
+        assertEquals(2, ConcurrencyPolicy.resolveEffectiveConcurrency(userConfigured = null, isLowRam = true))
+        assertEquals(3, ConcurrencyPolicy.resolveEffectiveConcurrency(userConfigured = null, isLowRam = false))
+        assertEquals(3, ConcurrencyPolicy.resolveEffectiveConcurrency(userConfigured = 50, isLowRam = false))
+        assertEquals(3, ConcurrencyPolicy.resolveEffectiveConcurrency(userConfigured = 50, isLowRam = true))
     }
 
     @Test
@@ -202,7 +213,7 @@ class BatchTestingStabilityRegressionTest {
     }
 
     @Test
-    fun `large batch of 240 configs bounds concurrent workers to 4 and cleans up every core instance`() = runBlocking {
+    fun `large batch of 240 configs caps concurrent workers at native sing-box capacity and cleans up every core instance`() = runBlocking {
         val configs = (1L..240L).map { id -> sampleConfig(id, "Node-$id").toEntity() }
         val configDao = InMemoryProxyConfigDao(configs)
         val resultDao = InMemoryTestResultDao()
@@ -253,15 +264,15 @@ class BatchTestingStabilityRegressionTest {
                         SpeedProbeAttemptResult.Success(20.0)
                 }
             ),
-            settingsProvider = { UserSettings(testConcurrency = 4, speedTestTopN = 0) },
+            settingsProvider = { UserSettings(testConcurrency = 50, speedTestTopN = 0) },
             isLowRamProvider = { false }
         )
 
-        val summary = engine.runTestsOnce(TestRunOptions(runStage3SpeedTest = false, concurrencyOverride = 4))
+        val summary = engine.runTestsOnce(TestRunOptions(runStage3SpeedTest = false, concurrencyOverride = 50))
         assertEquals(240, summary.totalCandidates)
         assertEquals(240, summary.stage2PassedCount)
-        assertTrue("Stage 1 peak concurrency ${peakStage1Workers.get()} exceeded 4", peakStage1Workers.get() <= 4)
-        assertTrue("Stage 2 peak concurrency ${peakStage2Workers.get()} exceeded 4", peakStage2Workers.get() <= 4)
+        assertTrue("Stage 1 peak concurrency ${peakStage1Workers.get()} exceeded native limit ${ConcurrencyPolicy.MAX_CONCURRENCY}", peakStage1Workers.get() <= ConcurrencyPolicy.MAX_CONCURRENCY)
+        assertTrue("Stage 2 peak concurrency ${peakStage2Workers.get()} exceeded native limit ${ConcurrencyPolicy.MAX_CONCURRENCY}", peakStage2Workers.get() <= ConcurrencyPolicy.MAX_CONCURRENCY)
         assertEquals(240, core.startedHandles.size)
         assertEquals(core.startedHandles.size, core.stoppedHandles.size)
         assertTrue("No active handles may remain", core.activeHandleIds.isEmpty())
