@@ -1,4 +1,4 @@
-# ProGuard / R8 rules for ProxyPulse (sing-box v1.11.4 Android VPN)
+# ProGuard / R8 rules for ProxyPulse (sing-box v1.14.7 Android VPN)
 
 # Preserve gomobile / libbox JNI classes and callback interfaces
 -keep class go.** { *; }

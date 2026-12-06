@@ -151,7 +151,7 @@ class Phase7GeolocationAndTestingCrashTest {
             }
         }
         val fakeCore = object : ProxyCore {
-            override val coreName = "sing-box 1.11.4"
+            override val coreName = "sing-box 1.14.7"
             override fun isCoreBinaryAvailable() = true
             override suspend fun startLocalProbe(config: ProxyConfig, socksPort: Int) =
                 Result.success(LocalProxyHandle("h-${config.id}", "127.0.0.1", socksPort))

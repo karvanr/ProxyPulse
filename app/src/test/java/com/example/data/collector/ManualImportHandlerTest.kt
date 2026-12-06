@@ -10,6 +10,7 @@ import com.example.data.repository.ProxyRepository
 import com.example.testing.InMemoryTombstoneDao
 import com.example.domain.collector.CollectionError
 import com.example.domain.collector.NoOpIpCountryResolver
+import com.example.domain.model.VerificationStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.runTest
@@ -76,6 +77,7 @@ class ManualImportHandlerTest {
             override suspend fun getEnabledOrderedByBest(): List<ProxyConfigEntity> = emptyList()
             override suspend fun getByIds(ids: List<Long>): List<ProxyConfigEntity> = emptyList()
             override suspend fun getAllNormalizedHashes(): List<String> = store.map { it.normalizedHash }
+            override suspend fun getUntestedEnabled(): List<ProxyConfigEntity> = emptyList()
             override suspend fun insertIgnore(configs: List<ProxyConfigEntity>): List<Long> {
                 var id = store.size + 1L
                 return configs.map { entity ->
@@ -97,6 +99,19 @@ class ManualImportHandlerTest {
                 lastCountedFailureAtMs: Long?,
                 healthScore: Int
             ) {}
+            override suspend fun updateTestMetricsExtended(
+                id: Long,
+                lastTestedAtMs: Long,
+                lastLatencyMs: Int?,
+                lastDownloadSpeedMbps: Double?,
+                lastUploadSpeedMbps: Double?,
+                packetLossPercent: Double?,
+                verificationStatus: VerificationStatus,
+                consecutiveFailures: Int,
+                lastCountedFailureAtMs: Long?,
+                healthScore: Int
+            ) {}
+            override suspend fun updateHostCountry(id: Long, hostCountryCode: String?, hostCountryFlag: String?) {}
             override suspend fun updateRemark(id: Long, newRemark: String) {}
             override suspend fun setFavorite(id: Long, favorite: Boolean) {}
             override suspend fun setEnabled(id: Long, enabled: Boolean) {}
@@ -107,6 +122,7 @@ class ManualImportHandlerTest {
         val sourceDao = object : ConfigSourceDao {
             override fun observeAllSources(): Flow<List<ConfigSourceEntity>> = emptyFlow()
             override suspend fun getEnabledSources(): List<ConfigSourceEntity> = emptyList()
+            override suspend fun getAllSources(): List<ConfigSourceEntity> = emptyList()
             override suspend fun getById(id: Long): ConfigSourceEntity? = null
             override suspend fun getByLocation(location: String): ConfigSourceEntity? = null
             override suspend fun insertIgnore(source: ConfigSourceEntity): Long = 0L
@@ -114,6 +130,7 @@ class ManualImportHandlerTest {
             override suspend fun setEnabled(id: Long, enabled: Boolean) {}
             override suspend fun updateSourceStats(id: Long, lastUpdatedAtMs: Long, lastFoundCount: Int, lastError: String?) {}
             override suspend fun updateSourceDetails(id: Long, name: String, location: String, telegramMaxPages: Int, telegramRecentLimit: Int) {}
+            override suspend fun markBuiltInMetadata(location: String, isBuiltIn: Boolean, builtInGroup: String?) {}
             override suspend fun deleteById(id: Long) {}
         }
         val testDao = object : TestResultDao {

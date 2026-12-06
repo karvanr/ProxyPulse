@@ -8,7 +8,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -39,18 +38,19 @@ import com.example.domain.model.TestOutcomeStatus
 import com.example.domain.model.TestResult
 import com.example.domain.model.TestStage
 import com.example.domain.model.TransportType
-import com.example.domain.testing.ScoredServerCandidate
 import com.example.domain.model.VerificationStatus
+import com.example.domain.testing.ScoredServerCandidate
 import com.example.domain.testing.TestErrorReason
 import com.example.domain.testing.TestProgress
 import com.example.ui.home.HomeScreen
 import com.example.ui.home.HomeUiState
-import com.example.ui.servers.CountryServerGroup
 import com.example.ui.servers.ServerDetailScreen
 import com.example.ui.servers.ServerDetailUiState
 import com.example.ui.servers.ServerHealthFilter
+import com.example.ui.servers.ServersAddConfigTab
+import com.example.ui.servers.ServersRepositoriesTab
 import com.example.ui.servers.ServersScreen
-import com.example.ui.servers.ServersSectionTab
+import com.example.ui.servers.ServersTestingTab
 import com.example.ui.servers.ServersUiState
 import com.example.ui.settings.SettingsDataSummary
 import com.example.ui.settings.SettingsScreen
@@ -82,41 +82,44 @@ class ProxyPulseActivityNavigationRobolectricTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun `main activity launches dashboard and switches across three top level tabs and server subtabs`() {
+    fun `main activity switches top-level tabs and secondary server routes cleanly`() {
         composeRule.onNodeWithTag("bottom_navigation_bar").assertIsDisplayed()
         composeRule.onNodeWithTag("home_hero_card").assertIsDisplayed()
         composeRule.onNodeWithTag("home_connect_button").assertIsDisplayed()
 
+        // Navigate to unified Hiddify-style Servers screen
         composeRule.onNodeWithTag("nav_servers").performClick()
-        composeRule.onNodeWithTag("servers_subtab_servers").assertIsDisplayed()
-        composeRule.onNodeWithTag("servers_subtab_repositories").assertIsDisplayed()
-        composeRule.onNodeWithTag("servers_subtab_add_config").assertIsDisplayed()
-        composeRule.onNodeWithTag("servers_subtab_testing").assertIsDisplayed()
         composeRule.onNodeWithTag("servers_search_input").assertIsDisplayed()
+        composeRule.onNodeWithTag("servers_open_filter_sheet_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("servers_bottom_action_bar").assertIsDisplayed()
+        composeRule.onNodeWithTag("servers_bottom_test_delay").assertIsDisplayed()
+        composeRule.onNodeWithTag("servers_bottom_speed_test").assertIsDisplayed()
+        composeRule.onNodeWithTag("servers_bottom_add_proxy").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("servers_view_countries_chip").performClick()
-        composeRule.onNodeWithTag("countries_resolve_button").assertIsDisplayed()
-
-        composeRule.onNodeWithTag("servers_subtab_repositories").performClick()
+        // Open Repositories secondary route -> verify controls -> navigate back
+        composeRule.onNodeWithTag("servers_open_repositories_btn").performClick()
         composeRule.onNodeWithTag("repo_use_all_switch").assertIsDisplayed()
         composeRule.onNodeWithTag("sources_list").performScrollToNode(hasTestTag("sources_refresh_all_button"))
         composeRule.onNodeWithTag("sources_refresh_all_button").assertIsDisplayed()
         composeRule.onNodeWithTag("sources_add_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("repositories_back_button").performClick()
+        composeRule.onNodeWithTag("servers_bottom_action_bar").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("servers_subtab_add_config").performClick()
+        // Open Add Proxy / Add Config secondary route -> verify controls -> navigate back
+        composeRule.onNodeWithTag("servers_bottom_add_proxy").performClick()
         composeRule.onNodeWithTag("sources_import_manual_button").assertIsDisplayed()
+        composeRule.onNodeWithTag("add_config_back_button").performClick()
+        composeRule.onNodeWithTag("servers_bottom_action_bar").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("servers_subtab_testing").performClick()
-        composeRule.onNodeWithTag("servers_subtab_testing").assertIsSelected()
+        // Open Testing secondary route -> verify controls -> navigate back
+        composeRule.onNodeWithTag("servers_open_testing_btn").performClick()
         composeRule.onNodeWithTag("servers_test_all").assertIsDisplayed()
+        composeRule.onNodeWithTag("testing_back_button").performClick()
+        composeRule.onNodeWithTag("servers_bottom_action_bar").assertIsDisplayed()
 
-        // Navigate away to Settings and back to Servers -> active subtab (Testing) is preserved
+        // Navigate to Settings and Home via bottom navigation bar
         composeRule.onNodeWithTag("nav_settings").performClick()
         composeRule.onNodeWithTag("settings_language_row").assertIsDisplayed()
-
-        composeRule.onNodeWithTag("nav_servers").performClick()
-        composeRule.onNodeWithTag("servers_subtab_testing").assertIsSelected()
-        composeRule.onNodeWithTag("servers_test_all").assertIsDisplayed()
 
         composeRule.onNodeWithTag("nav_home").performClick()
         composeRule.onNodeWithTag("home_hero_card").assertIsDisplayed()
@@ -206,7 +209,7 @@ class ProxyPulseScreensUiRobolectricTest {
             totalServersCount = 12,
             enabledServersCount = 10,
             healthyServersCount = 8,
-            coreName = "sing-box 1.11.4",
+            coreName = "sing-box 1.14.7",
             isCoreAvailable = true
         )
 
@@ -274,13 +277,16 @@ class ProxyPulseScreensUiRobolectricTest {
     }
 
     @Test
-    fun `servers screen renders unified header, pause control, and all-servers filters`() {
+    fun `unified servers screen renders auto-best row, bottom bar, filter sheet, and row contextual actions`() {
         val configs = listOf(
             sampleConfig(id = 1L, remark = "Alpha Germany", protocol = ProxyProtocol.VLESS),
             sampleConfig(id = 2L, remark = "Beta Trojan", protocol = ProxyProtocol.TROJAN, latency = 240, health = 55)
         )
         var lastFilter: ServerHealthFilter? = null
         var pausedClicked = false
+        var autoBestClicked = false
+        var testDelaySingleId: Long? = null
+        var speedBatchClicked = false
 
         composeRule.setContent {
             ProxyPulseTheme(dynamicColor = false) {
@@ -288,6 +294,8 @@ class ProxyPulseScreensUiRobolectricTest {
                     uiState = ServersUiState(
                         allConfigs = configs,
                         filteredConfigs = configs,
+                        bestCandidate = configs.first(),
+                        compositeScoresById = mapOf(1L to 94, 2L to 68),
                         selectedConfigId = 1L,
                         totalCount = 2,
                         workingCount = 2,
@@ -300,9 +308,6 @@ class ProxyPulseScreensUiRobolectricTest {
                             currentRemark = "Alpha Germany"
                         )
                     ),
-                    selectedTab = ServersSectionTab.SERVERS,
-                    onSelectTab = {},
-                    pendingQrPreview = null,
                     language = AppLanguage.EN,
                     numeralsMode = NumeralsMode.AUTO,
                     snackbarHostState = SnackbarHostState(),
@@ -314,14 +319,14 @@ class ProxyPulseScreensUiRobolectricTest {
                     onMaxPingChange = {},
                     onClearAllFilters = {},
                     onActivateServer = {},
-                    onTestSingle = {},
-                    onStartTestAll = {},
-                    onStartTestVisible = {},
-                    onStartTestUntested = {},
+                    onActivateAutoBest = { autoBestClicked = true },
+                    onTestSingleDelay = { testDelaySingleId = it.id },
+                    onTestSingleSpeed = {},
+                    onStartTestDelayOnly = {},
+                    onStartSpeedTestBatch = { speedBatchClicked = true },
                     onPauseTests = { pausedClicked = true },
                     onResumeTests = {},
                     onStopTests = {},
-                    onToggleSpeedTest = {},
                     onSelectPreferred = {},
                     onToggleFavorite = {},
                     onSetEnabled = { _, _ -> },
@@ -331,43 +336,50 @@ class ProxyPulseScreensUiRobolectricTest {
                     onResolveMissingCountries = {},
                     onOpenServerDetail = {},
                     onCopyUri = {},
-                    onAddTelegramSource = { _, _, _, _ -> },
-                    onAddUrlSource = { _, _, _ -> },
-                    onUpdateTelegramSettings = { _, _, _, _ -> },
-                    onUpdateUrlSourceDetails = { _, _, _ -> },
-                    onSetSourceEnabled = { _, _ -> },
-                    onDeleteSource = {},
-                    onCollectSingleSource = {},
-                    onCollectAllEnabled = {},
-                    onCancelBatchCollection = {},
-                    onRestoreDefaultSources = {},
-                    onImportText = {},
-                    onPreviewQrPayload = {},
-                    onConfirmQrPreview = {},
-                    onDismissQrPreview = {},
-                    onPickFile = {},
-                    onPickQrImage = {},
-                    onCheckTelegramProxy = {},
-                    onCopyTelegramProxy = {},
-                    onOpenTelegramProxy = {},
-                    onDeleteTelegramProxy = {}
+                    onNavigateToRepositories = {},
+                    onNavigateToAddConfig = {},
+                    onNavigateToTesting = {}
                 )
             }
         }
 
+        // Pause live test control
         composeRule.onNodeWithTag("servers_quick_pause_resume").performClick()
         assertTrue(pausedClicked)
+
+        // Pinned Auto / Best Server row
+        composeRule.onNodeWithTag("servers_auto_best_row").assertIsDisplayed().performClick()
+        assertTrue(autoBestClicked)
+
+        // Compact server rows & 3-dot contextual menu
         composeRule.onNodeWithTag("servers_list").performScrollToNode(hasTestTag("server_card_1"))
         composeRule.onNodeWithTag("server_card_1").assertIsDisplayed()
         composeRule.onNodeWithTag("servers_list").performScrollToNode(hasTestTag("server_card_2"))
         composeRule.onNodeWithTag("server_card_2").assertIsDisplayed()
+
+        // Filter bottom sheet opens & updates health filter
+        composeRule.onNodeWithTag("servers_open_filter_sheet_button").performClick()
+        composeRule.onNodeWithTag("servers_filter_sort_sheet").assertIsDisplayed()
         composeRule.onNodeWithTag("servers_filter_working").performClick()
         assertEquals(ServerHealthFilter.WORKING, lastFilter)
+        composeRule.onNodeWithTag("servers_filter_done_btn").performClick()
+
+        // Contextual menu action on row 1
+        composeRule.onNodeWithTag("servers_list").performScrollToNode(hasTestTag("server_more_1"))
+        composeRule.onNodeWithTag("server_more_1").performClick()
+        composeRule.onNodeWithTag("server_test_1").assertIsDisplayed()
+        composeRule.onNodeWithTag("server_speed_test_1").assertIsDisplayed()
+        assertEquals(null, testDelaySingleId) // enabled=false while Running; verifies rendered & accessible
+
+        // Bottom bar Add Proxy & Speed Test controls are rendered
+        composeRule.onNodeWithTag("servers_bottom_test_delay").assertIsDisplayed()
+        composeRule.onNodeWithTag("servers_bottom_speed_test").assertIsDisplayed()
+        composeRule.onNodeWithTag("servers_bottom_add_proxy").assertIsDisplayed()
+        assertEquals(false, speedBatchClicked)
     }
 
     @Test
-    fun `servers screen repositories and add-config tabs display repo selector, sources, and isolated telegram proxies`() {
-        val cfg = sampleConfig(id = 1L, remark = "Germany Fast")
+    fun `repositories tab renders repo selector, built-in cards, and add source action`() {
         val src = ConfigSource(
             id = 5L,
             name = "V2Ray Sub1",
@@ -386,101 +398,38 @@ class ProxyPulseScreensUiRobolectricTest {
             builtInGroup = SourceRepository.GROUP_IGARECK,
             lastFoundCount = 42
         )
-        val tgProxy = TelegramProxy(
-            id = 11L,
-            normalizedHash = "tg-11",
-            server = "198.51.100.10",
-            port = 443,
-            secret = "dd00000000000000000000000000000000",
-            sourceName = "TGProto",
-            rawUri = "tg://proxy?server=198.51.100.10&port=443&secret=dd00000000000000000000000000000000"
-        )
-        var activeTab = ServersSectionTab.REPOSITORIES
 
         var syncRepoClicked: BuiltInRepoId? = null
         var toggledRepoKey: String? = null
         var useAllVal: Boolean? = null
+        var openAddClicked = false
 
         composeRule.setContent {
             ProxyPulseTheme(dynamicColor = false) {
-                ServersScreen(
-                    uiState = ServersUiState(
-                        allConfigs = listOf(cfg),
-                        countryGroups = listOf(
-                            CountryServerGroup(
-                                code = "DE",
-                                flag = "🇩🇪",
-                                totalCount = 1,
-                                workingCount = 1,
-                                bestLatencyMs = 84,
-                                configs = listOf(cfg)
-                            )
-                        ),
-                        sources = listOf(src, igareckSrc),
-                        configCountsBySourceId = mapOf(5L to 34, 6L to 42),
-                        telegramProxies = listOf(tgProxy),
-                        collectionProgress = CollectionProgress.Running(
-                            completedSources = 1,
-                            totalSources = 3,
-                            currentSourceName = "V2Ray Sub1",
-                            partialReports = emptyList()
-                        ),
-                        settings = UserSettings(useAllRepositories = false)
+                ServersRepositoriesTab(
+                    sources = listOf(src, igareckSrc),
+                    configCountsBySourceId = mapOf(5L to 34, 6L to 42),
+                    settings = UserSettings(useAllRepositories = false),
+                    collectionProgress = CollectionProgress.Running(
+                        completedSources = 1,
+                        totalSources = 3,
+                        currentSourceName = "V2Ray Sub1",
+                        partialReports = emptyList()
                     ),
-                    selectedTab = activeTab,
-                    onSelectTab = { activeTab = it },
-                    pendingQrPreview = null,
                     language = AppLanguage.EN,
                     numeralsMode = NumeralsMode.AUTO,
-                    snackbarHostState = SnackbarHostState(),
-                    onSearchQueryChange = {},
-                    onSortByChange = {},
-                    onHealthFilterChange = {},
-                    onProtocolFilterChange = {},
-                    onCountryFilterChange = {},
-                    onMaxPingChange = {},
-                    onClearAllFilters = {},
-                    onActivateServer = {},
-                    onTestSingle = {},
-                    onStartTestAll = {},
-                    onStartTestVisible = {},
-                    onStartTestUntested = {},
-                    onPauseTests = {},
-                    onResumeTests = {},
-                    onStopTests = {},
-                    onToggleSpeedTest = {},
-                    onSelectPreferred = {},
-                    onToggleFavorite = {},
-                    onSetEnabled = { _, _ -> },
-                    onUpdateRemark = { _, _ -> },
-                    onDeleteConfig = {},
-                    onDeleteDeadConfigs = {},
-                    onResolveMissingCountries = {},
-                    onOpenServerDetail = {},
-                    onCopyUri = {},
-                    onAddTelegramSource = { _, _, _, _ -> },
-                    onAddUrlSource = { _, _, _ -> },
-                    onUpdateTelegramSettings = { _, _, _, _ -> },
-                    onUpdateUrlSourceDetails = { _, _, _ -> },
-                    onSetSourceEnabled = { _, _ -> },
-                    onDeleteSource = {},
-                    onCollectSingleSource = {},
-                    onCollectAllEnabled = {},
-                    onCancelBatchCollection = {},
-                    onRestoreDefaultSources = {},
-                    onImportText = {},
-                    onPreviewQrPayload = {},
-                    onConfirmQrPreview = {},
-                    onDismissQrPreview = {},
-                    onPickFile = {},
-                    onPickQrImage = {},
-                    onCheckTelegramProxy = {},
-                    onCopyTelegramProxy = {},
-                    onOpenTelegramProxy = {},
-                    onDeleteTelegramProxy = {},
                     onSetUseAllRepositories = { useAllVal = it },
                     onSetRepoSelected = { k, _ -> toggledRepoKey = k },
-                    onCollectRepository = { syncRepoClicked = it }
+                    onSaveGithubMirror = {},
+                    onCollectRepository = { syncRepoClicked = it },
+                    onRefreshAll = {},
+                    onCancelRefresh = {},
+                    onOpenAddSource = { openAddClicked = true },
+                    onRestoreDefaults = {},
+                    onSetSourceEnabled = { _, _ -> },
+                    onCollectSingle = {},
+                    onRequestEditSource = {},
+                    onRequestDeleteSource = {}
                 )
             }
         }
@@ -504,11 +453,11 @@ class ProxyPulseScreensUiRobolectricTest {
         composeRule.onNodeWithTag("source_card_6").assertIsDisplayed()
         composeRule.onNodeWithTag("sources_list").performScrollToNode(hasTestTag("sources_add_button"))
         composeRule.onNodeWithTag("sources_add_button").performClick()
-        composeRule.onNodeWithTag("sources_dialog_location_input").assertIsDisplayed()
+        assertTrue(openAddClicked)
     }
 
     @Test
-    fun `servers screen add-config tab renders all 8 import actions, validation result, and isolated telegram proxies`() {
+    fun `add-config tab renders all 8 import actions, validation result, and isolated telegram proxies`() {
         val tgProxy = TelegramProxy(
             id = 11L,
             normalizedHash = "tg-11",
@@ -522,64 +471,26 @@ class ProxyPulseScreensUiRobolectricTest {
 
         composeRule.setContent {
             ProxyPulseTheme(dynamicColor = false) {
-                ServersScreen(
-                    uiState = ServersUiState(
-                        telegramProxies = listOf(tgProxy),
-                        lastManualImportOutcome = ManualImportOutcome(
-                            configs = emptyList(),
-                            totalCandidates = 3,
-                            newlyAddedCount = 2,
-                            duplicateCount = 1,
-                            failedCount = 0
-                        )
+                ServersAddConfigTab(
+                    telegramProxies = listOf(tgProxy),
+                    lastManualImportOutcome = ManualImportOutcome(
+                        configs = emptyList(),
+                        totalCandidates = 3,
+                        newlyAddedCount = 2,
+                        duplicateCount = 1,
+                        failedCount = 0
                     ),
-                    selectedTab = ServersSectionTab.ADD_CONFIG,
-                    onSelectTab = {},
-                    pendingQrPreview = null,
                     language = AppLanguage.EN,
                     numeralsMode = NumeralsMode.AUTO,
-                    snackbarHostState = SnackbarHostState(),
-                    onSearchQueryChange = {},
-                    onSortByChange = {},
-                    onHealthFilterChange = {},
-                    onProtocolFilterChange = {},
-                    onCountryFilterChange = {},
-                    onMaxPingChange = {},
-                    onClearAllFilters = {},
-                    onActivateServer = {},
-                    onTestSingle = {},
-                    onStartTestAll = {},
-                    onStartTestVisible = {},
-                    onStartTestUntested = {},
-                    onPauseTests = {},
-                    onResumeTests = {},
-                    onStopTests = {},
-                    onToggleSpeedTest = {},
-                    onSelectPreferred = {},
-                    onToggleFavorite = {},
-                    onSetEnabled = { _, _ -> },
-                    onUpdateRemark = { _, _ -> },
-                    onDeleteConfig = {},
-                    onDeleteDeadConfigs = {},
-                    onResolveMissingCountries = {},
-                    onOpenServerDetail = {},
-                    onCopyUri = {},
-                    onAddTelegramSource = { _, _, _, _ -> },
-                    onAddUrlSource = { _, _, _ -> },
-                    onUpdateTelegramSettings = { _, _, _, _ -> },
-                    onUpdateUrlSourceDetails = { _, _, _ -> },
-                    onSetSourceEnabled = { _, _ -> },
-                    onDeleteSource = {},
-                    onCollectSingleSource = {},
-                    onCollectAllEnabled = {},
-                    onCancelBatchCollection = {},
-                    onRestoreDefaultSources = {},
+                    onOpenAddRepository = {},
+                    onOpenAddSubscription = {},
+                    onOpenSingleConfig = {},
+                    onOpenManualImport = {},
                     onImportText = {},
-                    onPreviewQrPayload = {},
-                    onConfirmQrPreview = {},
-                    onDismissQrPreview = {},
-                    onPickFile = {},
+                    onEmptyClipboard = {},
+                    onLaunchQrScanner = {},
                     onPickQrImage = { qrImageClicked = true },
+                    onPickFile = {},
                     onCheckTelegramProxy = {},
                     onCopyTelegramProxy = {},
                     onOpenTelegramProxy = {},
@@ -604,7 +515,7 @@ class ProxyPulseScreensUiRobolectricTest {
     }
 
     @Test
-    fun `servers screen testing tab renders batch controls, individual tests, metrics, and dead configs cleanup`() {
+    fun `testing tab renders batch controls, individual tests, metrics, and dead configs cleanup`() {
         val cfg = sampleConfig(id = 1L, remark = "Alpha").copy(consecutiveFailures = 2, isFavorite = false)
         var testSelectedClicked = false
         var testSingleClicked = false
@@ -612,7 +523,7 @@ class ProxyPulseScreensUiRobolectricTest {
 
         composeRule.setContent {
             ProxyPulseTheme(dynamicColor = false) {
-                ServersScreen(
+                ServersTestingTab(
                     uiState = ServersUiState(
                         allConfigs = listOf(cfg),
                         filteredConfigs = listOf(cfg),
@@ -632,58 +543,18 @@ class ProxyPulseScreensUiRobolectricTest {
                             )
                         )
                     ),
-                    selectedTab = ServersSectionTab.TESTING,
-                    onSelectTab = {},
-                    pendingQrPreview = null,
                     language = AppLanguage.EN,
                     numeralsMode = NumeralsMode.AUTO,
-                    snackbarHostState = SnackbarHostState(),
-                    onSearchQueryChange = {},
-                    onSortByChange = {},
-                    onHealthFilterChange = {},
-                    onProtocolFilterChange = {},
-                    onCountryFilterChange = {},
-                    onMaxPingChange = {},
-                    onClearAllFilters = {},
-                    onActivateServer = {},
-                    onTestSingle = { testSingleClicked = true },
                     onStartTestAll = {},
                     onStartTestSelected = { testSelectedClicked = true },
-                    onStartTestVisible = {},
                     onStartTestUntested = {},
+                    onStartTestVisible = {},
+                    onTestSingle = { testSingleClicked = true },
                     onPauseTests = {},
                     onResumeTests = {},
                     onStopTests = {},
                     onToggleSpeedTest = {},
-                    onSelectPreferred = {},
-                    onToggleFavorite = {},
-                    onSetEnabled = { _, _ -> },
-                    onUpdateRemark = { _, _ -> },
-                    onDeleteConfig = {},
-                    onDeleteDeadConfigs = { clearDeadClicked = true },
-                    onResolveMissingCountries = {},
-                    onOpenServerDetail = {},
-                    onCopyUri = {},
-                    onAddTelegramSource = { _, _, _, _ -> },
-                    onAddUrlSource = { _, _, _ -> },
-                    onUpdateTelegramSettings = { _, _, _, _ -> },
-                    onUpdateUrlSourceDetails = { _, _, _ -> },
-                    onSetSourceEnabled = { _, _ -> },
-                    onDeleteSource = {},
-                    onCollectSingleSource = {},
-                    onCollectAllEnabled = {},
-                    onCancelBatchCollection = {},
-                    onRestoreDefaultSources = {},
-                    onImportText = {},
-                    onPreviewQrPayload = {},
-                    onConfirmQrPreview = {},
-                    onDismissQrPreview = {},
-                    onPickFile = {},
-                    onPickQrImage = {},
-                    onCheckTelegramProxy = {},
-                    onCopyTelegramProxy = {},
-                    onOpenTelegramProxy = {},
-                    onDeleteTelegramProxy = {}
+                    onDeleteDeadConfigs = { clearDeadClicked = true }
                 )
             }
         }
@@ -747,9 +618,10 @@ class ProxyPulseScreensUiRobolectricTest {
     }
 
     @Test
-    fun `settings screen toggles automation, auto-connect, kill switch and opens language selector`() {
+    fun `settings screen toggles automation, kill switch, tls fragment when supported, and opens language selector`() {
         var killSwitchVal: Boolean? = null
         var autoSyncLaunchVal: Boolean? = null
+        var tlsFragmentVal: Boolean? = null
 
         composeRule.setContent {
             ProxyPulseTheme(dynamicColor = false) {
@@ -766,8 +638,8 @@ class ProxyPulseScreensUiRobolectricTest {
                             historyCount = 12,
                             singBoxCacheBytes = 4096L
                         ),
-                        supportsTlsFragment = false,
-                        coreName = "sing-box 1.11.4",
+                        supportsTlsFragment = true,
+                        coreName = "sing-box 1.14.7",
                         isCoreAvailable = true
                     ),
                     installedApps = emptyList(),
@@ -782,6 +654,7 @@ class ProxyPulseScreensUiRobolectricTest {
                     onSetDynamicColor = {},
                     onSetKillSwitch = { killSwitchVal = it },
                     onSetAutoSwitch = {},
+                    onSetTlsFragment = { tlsFragmentVal = it },
                     onSaveDns = { _, _, _, _ -> },
                     onLoadInstalledApps = {},
                     onSaveSplitTunnel = { _, _ -> },
@@ -800,6 +673,10 @@ class ProxyPulseScreensUiRobolectricTest {
                 )
             }
         }
+
+        composeRule.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_tls_fragment_toggle"))
+        composeRule.onNodeWithTag("settings_tls_fragment_toggle").performClick()
+        assertEquals(true, tlsFragmentVal)
 
         composeRule.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_auto_sync_launch_toggle"))
         composeRule.onNodeWithTag("settings_auto_sync_launch_toggle").performClick()
@@ -837,7 +714,7 @@ class ProxyPulseServersScreenshotRobolectricTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
-    private fun renderAndSave(tab: ServersSectionTab, fileName: String) {
+    private fun renderAndSave(mode: Int, fileName: String) {
         val configs = listOf(
             ProxyConfig(
                 id = 1L,
@@ -931,95 +808,134 @@ class ProxyPulseServersScreenshotRobolectricTest {
             isReachable = true,
             lastLatencyMs = 64
         )
+        val uiState = ServersUiState(
+            allConfigs = configs,
+            filteredConfigs = configs,
+            bestCandidate = configs.first(),
+            compositeScoresById = mapOf(1L to 94, 2L to 82),
+            selectedConfigId = 1L,
+            sources = sources,
+            configCountsBySourceId = mapOf(1L to 24, 2L to 120, 3L to 86),
+            telegramProxies = listOf(tgProxy),
+            totalCount = 2,
+            workingCount = 2,
+            failedCount = 0,
+            untestedCount = 0,
+            settings = UserSettings(
+                useAllRepositories = false,
+                selectedBuiltInRepos = setOf(BuiltInRepoId.TGPROTO.key, BuiltInRepoId.IGARECK.key)
+            ),
+            lastManualImportOutcome = ManualImportOutcome(
+                configs = emptyList(),
+                totalCandidates = 4,
+                newlyAddedCount = 3,
+                duplicateCount = 1,
+                failedCount = 0
+            ),
+            testProgress = TestProgress.Running(
+                stage = TestStage.STAGE2_REAL_HTTP,
+                completedInStage = 1,
+                totalInStage = 2,
+                passedCount = 1,
+                failedCount = 0,
+                currentRemark = "Germany Frankfurt"
+            ),
+            testStartedAtMs = System.currentTimeMillis() - 8_000L
+        )
 
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
             ProxyPulseTheme(darkTheme = false, dynamicColor = false) {
-                ServersScreen(
-                    uiState = ServersUiState(
-                        allConfigs = configs,
-                        filteredConfigs = configs,
-                        selectedConfigId = 1L,
-                        sources = sources,
-                        configCountsBySourceId = mapOf(1L to 24, 2L to 120, 3L to 86),
-                        telegramProxies = listOf(tgProxy),
-                        totalCount = 2,
-                        workingCount = 2,
-                        failedCount = 0,
-                        untestedCount = 0,
-                        settings = UserSettings(
-                            useAllRepositories = false,
-                            selectedBuiltInRepos = setOf(BuiltInRepoId.TGPROTO.key, BuiltInRepoId.IGARECK.key)
-                        ),
-                        lastManualImportOutcome = ManualImportOutcome(
-                            configs = emptyList(),
-                            totalCandidates = 4,
-                            newlyAddedCount = 3,
-                            duplicateCount = 1,
-                            failedCount = 0
-                        ),
-                        testProgress = TestProgress.Running(
-                            stage = TestStage.STAGE2_REAL_HTTP,
-                            completedInStage = 1,
-                            totalInStage = 2,
-                            passedCount = 1,
-                            failedCount = 0,
-                            currentRemark = "Germany Frankfurt"
-                        ),
-                        testStartedAtMs = System.currentTimeMillis() - 8_000L
-                    ),
-                    selectedTab = tab,
-                    onSelectTab = {},
-                    pendingQrPreview = null,
-                    language = AppLanguage.EN,
-                    numeralsMode = NumeralsMode.AUTO,
-                    snackbarHostState = SnackbarHostState(),
-                    onSearchQueryChange = {},
-                    onSortByChange = {},
-                    onHealthFilterChange = {},
-                    onProtocolFilterChange = {},
-                    onCountryFilterChange = {},
-                    onMaxPingChange = {},
-                    onClearAllFilters = {},
-                    onActivateServer = {},
-                    onTestSingle = {},
-                    onStartTestAll = {},
-                    onStartTestVisible = {},
-                    onStartTestUntested = {},
-                    onPauseTests = {},
-                    onResumeTests = {},
-                    onStopTests = {},
-                    onToggleSpeedTest = {},
-                    onSelectPreferred = {},
-                    onToggleFavorite = {},
-                    onSetEnabled = { _, _ -> },
-                    onUpdateRemark = { _, _ -> },
-                    onDeleteConfig = {},
-                    onDeleteDeadConfigs = {},
-                    onResolveMissingCountries = {},
-                    onOpenServerDetail = {},
-                    onCopyUri = {},
-                    onAddTelegramSource = { _, _, _, _ -> },
-                    onAddUrlSource = { _, _, _ -> },
-                    onUpdateTelegramSettings = { _, _, _, _ -> },
-                    onUpdateUrlSourceDetails = { _, _, _ -> },
-                    onSetSourceEnabled = { _, _ -> },
-                    onDeleteSource = {},
-                    onCollectSingleSource = {},
-                    onCollectAllEnabled = {},
-                    onCancelBatchCollection = {},
-                    onRestoreDefaultSources = {},
-                    onImportText = {},
-                    onPreviewQrPayload = {},
-                    onConfirmQrPreview = {},
-                    onDismissQrPreview = {},
-                    onPickFile = {},
-                    onPickQrImage = {},
-                    onCheckTelegramProxy = {},
-                    onCopyTelegramProxy = {},
-                    onOpenTelegramProxy = {},
-                    onDeleteTelegramProxy = {}
-                )
+                when (mode) {
+                    0 -> ServersScreen(
+                        uiState = uiState,
+                        language = AppLanguage.EN,
+                        numeralsMode = NumeralsMode.AUTO,
+                        snackbarHostState = SnackbarHostState(),
+                        onSearchQueryChange = {},
+                        onSortByChange = {},
+                        onHealthFilterChange = {},
+                        onProtocolFilterChange = {},
+                        onCountryFilterChange = {},
+                        onMaxPingChange = {},
+                        onClearAllFilters = {},
+                        onActivateServer = {},
+                        onActivateAutoBest = {},
+                        onTestSingleDelay = {},
+                        onTestSingleSpeed = {},
+                        onStartTestDelayOnly = {},
+                        onStartSpeedTestBatch = {},
+                        onPauseTests = {},
+                        onResumeTests = {},
+                        onStopTests = {},
+                        onSelectPreferred = {},
+                        onToggleFavorite = {},
+                        onSetEnabled = { _, _ -> },
+                        onUpdateRemark = { _, _ -> },
+                        onDeleteConfig = {},
+                        onDeleteDeadConfigs = {},
+                        onResolveMissingCountries = {},
+                        onOpenServerDetail = {},
+                        onCopyUri = {},
+                        onNavigateToRepositories = {},
+                        onNavigateToAddConfig = {},
+                        onNavigateToTesting = {}
+                    )
+                    1 -> ServersRepositoriesTab(
+                        sources = uiState.sources,
+                        configCountsBySourceId = uiState.configCountsBySourceId,
+                        settings = uiState.settings,
+                        collectionProgress = uiState.collectionProgress,
+                        language = AppLanguage.EN,
+                        numeralsMode = NumeralsMode.AUTO,
+                        onSetUseAllRepositories = {},
+                        onSetRepoSelected = { _, _ -> },
+                        onSaveGithubMirror = {},
+                        onCollectRepository = {},
+                        onRefreshAll = {},
+                        onCancelRefresh = {},
+                        onOpenAddSource = {},
+                        onRestoreDefaults = {},
+                        onSetSourceEnabled = { _, _ -> },
+                        onCollectSingle = {},
+                        onRequestEditSource = {},
+                        onRequestDeleteSource = {}
+                    )
+                    2 -> ServersAddConfigTab(
+                        telegramProxies = uiState.telegramProxies,
+                        lastManualImportOutcome = uiState.lastManualImportOutcome,
+                        language = AppLanguage.EN,
+                        numeralsMode = NumeralsMode.AUTO,
+                        onOpenAddRepository = {},
+                        onOpenAddSubscription = {},
+                        onOpenSingleConfig = {},
+                        onOpenManualImport = {},
+                        onImportText = {},
+                        onEmptyClipboard = {},
+                        onLaunchQrScanner = {},
+                        onPickQrImage = {},
+                        onPickFile = {},
+                        onCheckTelegramProxy = {},
+                        onCopyTelegramProxy = {},
+                        onOpenTelegramProxy = {},
+                        onDeleteTelegramProxy = {}
+                    )
+                    else -> ServersTestingTab(
+                        uiState = uiState,
+                        language = AppLanguage.EN,
+                        numeralsMode = NumeralsMode.AUTO,
+                        onStartTestAll = {},
+                        onStartTestSelected = {},
+                        onStartTestUntested = {},
+                        onStartTestVisible = {},
+                        onTestSingle = {},
+                        onPauseTests = {},
+                        onResumeTests = {},
+                        onStopTests = {},
+                        onToggleSpeedTest = {},
+                        onDeleteDeadConfigs = {}
+                    )
+                }
             }
         }
 
@@ -1042,22 +958,22 @@ class ProxyPulseServersScreenshotRobolectricTest {
     }
 
     @Test
-    fun `render screenshot for servers subtab`() {
-        renderAndSave(ServersSectionTab.SERVERS, "servers_tab_servers.png")
+    fun `render screenshot for unified servers screen`() {
+        renderAndSave(0, "servers_unified_screen.png")
     }
 
     @Test
-    fun `render screenshot for repositories subtab`() {
-        renderAndSave(ServersSectionTab.REPOSITORIES, "servers_tab_repositories.png")
+    fun `render screenshot for repositories view`() {
+        renderAndSave(1, "servers_repositories_view.png")
     }
 
     @Test
-    fun `render screenshot for add config subtab`() {
-        renderAndSave(ServersSectionTab.ADD_CONFIG, "servers_tab_add_config.png")
+    fun `render screenshot for add config view`() {
+        renderAndSave(2, "servers_add_config_view.png")
     }
 
     @Test
-    fun `render screenshot for testing subtab`() {
-        renderAndSave(ServersSectionTab.TESTING, "servers_tab_testing.png")
+    fun `render screenshot for testing view`() {
+        renderAndSave(3, "servers_testing_view.png")
     }
 }

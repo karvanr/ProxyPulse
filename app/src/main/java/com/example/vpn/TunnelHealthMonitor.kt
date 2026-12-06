@@ -147,13 +147,18 @@ class TunnelHealthMonitor(
         const val DEFAULT_PROBE_INTERVAL_MS = 30_000L
         const val DEFAULT_PROBE_TIMEOUT_MS = 5_000
 
+        // Shared plain OkHttpClient (NO VpnBypassSocketFactory / NO protect()) so packets traverse
+        // the active VPN TUN without creating a new thread pool & connection pool every 30s.
+        private val sharedPlainClient: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .build()
+        }
+
         private suspend fun defaultThroughTunnelProbe(urls: List<String>, timeoutMs: Int): Boolean =
             withContext(Dispatchers.IO) {
-                // Intentionally uses default SocketFactory (NO VpnBypassSocketFactory / NO protect())
-                // so packets traverse the active VPN TUN when our app is inside the tunnel policy.
-                val client = OkHttpClient.Builder()
-                    .followRedirects(false)
-                    .followSslRedirects(false)
+                val client = sharedPlainClient.newBuilder()
                     .connectTimeout(timeoutMs.toLong(), TimeUnit.MILLISECONDS)
                     .readTimeout(timeoutMs.toLong(), TimeUnit.MILLISECONDS)
                     .callTimeout(timeoutMs.toLong(), TimeUnit.MILLISECONDS)

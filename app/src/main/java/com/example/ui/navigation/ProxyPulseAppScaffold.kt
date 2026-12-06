@@ -27,13 +27,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -45,8 +45,12 @@ import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.data.preferences.UserSettings
 import com.example.ui.home.HomeRouteScreen
+import com.example.ui.servers.AddConfigRouteScreen
+import com.example.ui.servers.RepositoriesRouteScreen
 import com.example.ui.servers.ServerDetailRouteScreen
 import com.example.ui.servers.ServersRouteScreen
+import com.example.ui.servers.ServersViewModel
+import com.example.ui.servers.TestingRouteScreen
 import com.example.ui.settings.SettingsRouteScreen
 import kotlin.reflect.KClass
 
@@ -91,20 +95,14 @@ fun ProxyPulseAppScaffold(
     settings: UserSettings,
     onRequestVpnPermission: () -> Unit,
     modifier: Modifier = Modifier,
-    navController: NavHostController = rememberNavController()
+    navController: NavHostController = rememberNavController(),
+    sharedServersViewModel: ServersViewModel = hiltViewModel()
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
 
     val isTopLevel = currentDestination == null || TOP_LEVEL_DESTINATIONS.any { dest ->
         currentDestination.hierarchy.any { it.hasRoute(dest.routeClass) }
-    }
-
-    var requestedServersTab by androidx.compose.runtime.saveable.rememberSaveable {
-        androidx.compose.runtime.mutableIntStateOf(0)
-    }
-    var serversTabNonce by androidx.compose.runtime.saveable.rememberSaveable {
-        androidx.compose.runtime.mutableIntStateOf(0)
     }
 
     fun navigateTopLevel(route: TopLevelRoute) {
@@ -115,12 +113,6 @@ fun ProxyPulseAppScaffold(
             launchSingleTop = true
             restoreState = true
         }
-    }
-
-    fun openServersSubTab(tabIndex: Int) {
-        requestedServersTab = tabIndex
-        serversTabNonce++
-        navigateTopLevel(ServersRoute)
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -208,12 +200,12 @@ fun ProxyPulseAppScaffold(
                     ) {
                         composable<HomeRoute> {
                             HomeRouteScreen(
-                                onNavigateToServers = { openServersSubTab(0) },
+                                onNavigateToServers = { navigateTopLevel(ServersRoute) },
                                 onNavigateToServerDetail = { id ->
                                     navController.navigate(ServerDetailRoute(id))
                                 },
-                                onNavigateToSources = { openServersSubTab(1) },
-                                onNavigateToTesting = { openServersSubTab(3) },
+                                onNavigateToSources = { navController.navigate(RepositoriesRoute) },
+                                onNavigateToTesting = { navController.navigate(TestingRoute) },
                                 onRequestVpnPermission = onRequestVpnPermission
                             )
                         }
@@ -223,9 +215,33 @@ fun ProxyPulseAppScaffold(
                                     navController.navigate(ServerDetailRoute(id))
                                 },
                                 onRequestVpnPermission = onRequestVpnPermission,
-                                settings = settings,
-                                requestedTabIndex = requestedServersTab,
-                                tabRequestNonce = serversTabNonce
+                                onNavigateToRepositories = { navController.navigate(RepositoriesRoute) },
+                                onNavigateToAddConfig = { navController.navigate(AddConfigRoute) },
+                                onNavigateToTesting = { navController.navigate(TestingRoute) },
+                                viewModel = sharedServersViewModel,
+                                settings = settings
+                            )
+                        }
+                        composable<RepositoriesRoute> {
+                            RepositoriesRouteScreen(
+                                onNavigateBack = { navController.popBackStack() },
+                                viewModel = sharedServersViewModel,
+                                settings = settings
+                            )
+                        }
+                        composable<AddConfigRoute> {
+                            AddConfigRouteScreen(
+                                onNavigateBack = { navController.popBackStack() },
+                                viewModel = sharedServersViewModel,
+                                settings = settings
+                            )
+                        }
+                        composable<TestingRoute> {
+                            TestingRouteScreen(
+                                onNavigateBack = { navController.popBackStack() },
+                                onRequestVpnPermission = onRequestVpnPermission,
+                                viewModel = sharedServersViewModel,
+                                settings = settings
                             )
                         }
                         composable<SettingsRoute> {

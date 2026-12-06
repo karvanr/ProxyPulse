@@ -7,26 +7,20 @@
         "servers": [
             {
                 "tag": "proxy-dns",
-                "address": "https://dns.google/dns-query",
-                "address_resolver": "direct-dns",
-                "detour": "proxy"
+                "type": "https",
+                "server": "dns.google",
+                "server_port": 443,
+                "path": "/dns-query",
+                "detour": "proxy",
+                "domain_resolver": "direct-dns"
             },
             {
                 "tag": "direct-dns",
-                "address": "local"
-            }
-        ],
-        "rules": [
-            {
-                "outbound": [
-                    "any"
-                ],
-                "server": "direct-dns"
+                "type": "local"
             }
         ],
         "final": "proxy-dns",
-        "strategy": "prefer_ipv4",
-        "independent_cache": true
+        "strategy": "prefer_ipv4"
     },
     "inbounds": [
         {
@@ -64,6 +58,7 @@
     ],
     "route": {
         "auto_detect_interface": true,
+        "default_domain_resolver": "direct-dns",
         "final": "proxy",
         "rules": [
             {

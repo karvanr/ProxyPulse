@@ -26,16 +26,15 @@ import javax.inject.Singleton
  *    IPv6 TUN address + `::/0` route prevents OS IPv6 leaks while `route.rules` rejects `::/0`.
  * 2. **Route & DNS rule actions (`action: "hijack-dns"`, `action: "sniff"`, `action: "resolve"`, `action: "reject"`)**:
  *    Uses sing-box 1.11+ rule action syntax (replaces deprecated `"outbound": "dns-out"` and `"block"`).
- * 3. **DNS server format**: Uses 1.11 `"address"` strings. `proxy-dns` sets `"detour": "proxy"`, while
- *    `direct-dns` omits `"detour"` so an empty `direct` outbound does not fail `sing-box check`
- *    (`"detour to an empty direct outbound makes no sense"`).
- * 4. **Outbound TLS `fragment` / `record_fragment`**: Added in sing-box `1.12.0`, NOT supported in
- *    `1.11.4`. Gated via [supportsTlsFragment] so `1.11.4` configs never emit unknown `fragment` fields.
+ * 3. **DNS server format**: Uses sing-box 1.14 typed DNS server format (`"type": "udp"/"local"/"https"`, `"server"`,
+ *    `"server_port"`), and `route.default_domain_resolver` (replacing legacy `dns.rules` outbound matches).
+ * 4. **Outbound TLS `fragment` / `record_fragment`**: Added in sing-box `1.12.0`, supported in
+ *    `1.14.7`. Gated via [supportsTlsFragment].
  * 5. **TCP `headerType=http`**: Xray TCP HTTP header obfuscation is incompatible with sing-box's
  *    HTTP/2 (`"type": "http"`) transport, so we fail fast with [ProxyCoreErrorKind.CONFIG_INVALID].
  * 6. **Hysteria2 `server_ports`**: Converts comma/dash URI port lists (`443,5000-6000` -> `443:443`, `5000:6000`).
  * 7. **`TransportType.XHTTP` (`splithttp`), `KCP`, `QUIC` (on VMess/VLESS/Trojan)**: Not supported in
- *    standard sing-box 1.11.4; fail fast with [ProxyCoreErrorKind.CONFIG_INVALID].
+ *    standard sing-box 1.14.7; fail fast with [ProxyCoreErrorKind.CONFIG_INVALID].
  */
 @Singleton
 class SingBoxConfigBuilder(
@@ -71,7 +70,8 @@ class SingBoxConfigBuilder(
         listenHost: String = "127.0.0.1",
         primaryDns: String = "1.1.1.1",
         fallbackDns: String = "8.8.8.8",
-        enableIpv6: Boolean = false
+        enableIpv6: Boolean = false,
+        cacheFilePath: String? = null
     ): String {
         val outbound = buildProxyOutbound(config, enableTlsFragment = false)
 
@@ -80,6 +80,9 @@ class SingBoxConfigBuilder(
                 put("disabled", true)
                 put("level", "error")
             })
+            if (!cacheFilePath.isNullOrBlank()) {
+                put("experimental", buildDisabledCacheExperimentalBlock(cacheFilePath))
+            }
             put("dns", buildDnsBlock(primaryDns, fallbackDns, enableIpv6, dnsLeakPrevention = false))
             put("inbounds", buildJsonArray {
                 add(buildJsonObject {
@@ -94,6 +97,7 @@ class SingBoxConfigBuilder(
                 add(buildDirectOutbound())
             })
             put("route", buildJsonObject {
+                put("default_domain_resolver", TAG_DNS_DIRECT)
                 put("final", TAG_PROXY_OUT)
                 put("rules", buildJsonArray {
                     add(buildJsonObject {
@@ -111,7 +115,8 @@ class SingBoxConfigBuilder(
      */
     fun buildVpnConfig(
         config: ProxyConfig,
-        vpnConfig: VpnTunnelConfig
+        vpnConfig: VpnTunnelConfig,
+        cacheFilePath: String? = null
     ): String {
         val outbound = buildProxyOutbound(
             config = config,
@@ -124,6 +129,9 @@ class SingBoxConfigBuilder(
                 put("level", "warn")
                 put("timestamp", true)
             })
+            if (!cacheFilePath.isNullOrBlank()) {
+                put("experimental", buildDisabledCacheExperimentalBlock(cacheFilePath))
+            }
             put(
                 "dns",
                 buildDnsBlock(
@@ -143,6 +151,17 @@ class SingBoxConfigBuilder(
             put("route", buildVpnRouteBlock(vpnConfig))
         }
         return prettyJson.encodeToString(JsonObject.serializer(), root)
+    }
+
+    private fun buildDisabledCacheExperimentalBlock(cacheFilePath: String): JsonObject {
+        return buildJsonObject {
+            put("cache_file", buildJsonObject {
+                put("enabled", false)
+                put("path", cacheFilePath)
+                put("store_fakeip", false)
+                put("store_rdrc", false)
+            })
+        }
     }
 
     private fun buildTunInbound(vpnConfig: VpnTunnelConfig): JsonObject {
@@ -179,48 +198,44 @@ class SingBoxConfigBuilder(
     ): JsonObject {
         val cleanPrimary = primaryDns.trim().ifEmpty { "1.1.1.1" }
         val cleanFallback = fallbackDns.trim().ifEmpty { "8.8.8.8" }
-        val formattedPrimary = formatDnsAddress(cleanPrimary)
-        val formattedFallback = if (dnsLeakPrevention) formatDnsAddress(cleanFallback) else "local"
-        val fallbackNeedsLocalBootstrap = dnsLeakPrevention && dnsAddressNeedsResolver(formattedFallback)
+        val fallbackAddress = if (dnsLeakPrevention) cleanFallback else "local"
+        val fallbackNeedsResolver = dnsLeakPrevention && dnsAddressNeedsResolver(cleanFallback)
+
         return buildJsonObject {
             put("servers", buildJsonArray {
-                add(buildJsonObject {
-                    put("tag", TAG_DNS_PROXY)
-                    put("address", formattedPrimary)
-                    if (dnsAddressNeedsResolver(formattedPrimary)) {
-                        put("address_resolver", TAG_DNS_DIRECT)
-                    }
-                    put("detour", TAG_PROXY_OUT)
-                })
-                add(buildJsonObject {
-                    put("tag", TAG_DNS_DIRECT)
-                    put("address", formattedFallback)
-                    if (fallbackNeedsLocalBootstrap) {
-                        put("address_resolver", TAG_DNS_BOOTSTRAP_LOCAL)
-                    }
-                })
-                if (fallbackNeedsLocalBootstrap) {
-                    add(buildJsonObject {
-                        put("tag", TAG_DNS_BOOTSTRAP_LOCAL)
-                        put("address", "local")
-                    })
+                add(
+                    buildTypedDnsServerObject(
+                        tag = TAG_DNS_PROXY,
+                        rawAddress = cleanPrimary,
+                        detour = TAG_PROXY_OUT,
+                        domainResolver = TAG_DNS_DIRECT
+                    )
+                )
+                add(
+                    buildTypedDnsServerObject(
+                        tag = TAG_DNS_DIRECT,
+                        rawAddress = fallbackAddress,
+                        domainResolver = if (fallbackNeedsResolver) TAG_DNS_BOOTSTRAP_LOCAL else null
+                    )
+                )
+                if (fallbackNeedsResolver) {
+                    add(
+                        buildTypedDnsServerObject(
+                            tag = TAG_DNS_BOOTSTRAP_LOCAL,
+                            rawAddress = "local"
+                        )
+                    )
                 }
-            })
-            put("rules", buildJsonArray {
-                add(buildJsonObject {
-                    put("outbound", buildJsonArray { add(JsonPrimitive("any")) })
-                    put("server", TAG_DNS_DIRECT)
-                })
             })
             put("final", TAG_DNS_PROXY)
             put("strategy", if (enableIpv6) "prefer_ipv4" else "ipv4_only")
-            put("independent_cache", true)
         }
     }
 
     private fun buildVpnRouteBlock(vpnConfig: VpnTunnelConfig): JsonObject {
         return buildJsonObject {
             put("auto_detect_interface", true)
+            put("default_domain_resolver", TAG_DNS_DIRECT)
             put("final", TAG_PROXY_OUT)
             put("rules", buildJsonArray {
                 add(buildJsonObject {
@@ -609,24 +624,75 @@ class SingBoxConfigBuilder(
             }
     }
 
-    private fun formatDnsAddress(raw: String): String {
-        val trimmed = raw.trim()
-        return if (trimmed.contains("://") || trimmed == "local") {
-            trimmed
+    private fun buildTypedDnsServerObject(
+        tag: String,
+        rawAddress: String,
+        detour: String? = null,
+        domainResolver: String? = null
+    ): JsonObject {
+        val trimmed = rawAddress.trim()
+        if (trimmed == "local") {
+            return buildJsonObject {
+                put("tag", tag)
+                put("type", "local")
+                if (detour != null) put("detour", detour)
+            }
+        }
+        val scheme = if (trimmed.contains("://")) trimmed.substringBefore("://").lowercase() else "udp"
+        val remainder = if (trimmed.contains("://")) trimmed.substringAfter("://") else trimmed
+        val hostAndPort = remainder.substringBefore('/')
+        val path = if (remainder.contains('/')) "/" + remainder.substringAfter('/') else null
+        val host: String
+        val port: Int
+        if (hostAndPort.startsWith('[')) {
+            host = hostAndPort.substringAfter('[').substringBefore(']')
+            val afterBracket = hostAndPort.substringAfter(']', "")
+            port = if (afterBracket.startsWith(':')) {
+                afterBracket.substringAfter(':').toIntOrNull() ?: defaultPortForDnsScheme(scheme)
+            } else {
+                defaultPortForDnsScheme(scheme)
+            }
+        } else if (hostAndPort.contains(':')) {
+            host = hostAndPort.substringBefore(':')
+            port = hostAndPort.substringAfter(':').toIntOrNull() ?: defaultPortForDnsScheme(scheme)
         } else {
-            "udp://$trimmed"
+            host = hostAndPort
+            port = defaultPortForDnsScheme(scheme)
+        }
+
+        return buildJsonObject {
+            put("tag", tag)
+            put("type", scheme)
+            put("server", host)
+            put("server_port", port)
+            if (!path.isNullOrBlank()) {
+                put("path", path)
+            }
+            if (detour != null) {
+                put("detour", detour)
+            }
+            if (domainResolver != null && dnsAddressNeedsResolver(host)) {
+                put("domain_resolver", domainResolver)
+            }
         }
     }
 
-    private fun dnsAddressNeedsResolver(formattedAddress: String): Boolean {
-        if (formattedAddress == "local" ||
-            formattedAddress.startsWith("fakeip://") ||
-            formattedAddress.startsWith("dhcp://") ||
-            formattedAddress.startsWith("rcode://")
+    private fun defaultPortForDnsScheme(scheme: String): Int = when (scheme.lowercase()) {
+        "https", "h3" -> 443
+        "tls", "quic" -> 853
+        else -> 53
+    }
+
+    private fun dnsAddressNeedsResolver(rawAddress: String): Boolean {
+        val trimmed = rawAddress.trim()
+        if (trimmed == "local" ||
+            trimmed.startsWith("fakeip://") ||
+            trimmed.startsWith("dhcp://") ||
+            trimmed.startsWith("rcode://")
         ) {
             return false
         }
-        val authorityAndRest = formattedAddress.substringAfter("://", formattedAddress)
+        val authorityAndRest = if (trimmed.contains("://")) trimmed.substringAfter("://") else trimmed
         val authority = authorityAndRest.substringBefore('/')
         val host = if (authority.startsWith('[')) {
             authority.substringAfter('[').substringBefore(']')
@@ -640,7 +706,7 @@ class SingBoxConfigBuilder(
     }
 
     companion object {
-        const val TARGET_SING_BOX_VERSION = "1.11.4"
+        const val TARGET_SING_BOX_VERSION = "1.14.7"
 
         const val TAG_SOCKS_IN = "socks-in"
         const val TAG_TUN_IN = "tun-in"

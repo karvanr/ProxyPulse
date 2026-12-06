@@ -18,14 +18,17 @@ import com.example.core.proxy.LibboxPlatformCallbacks
 import com.example.core.proxy.ProxyCore
 import com.example.core.proxy.ProxyCoreErrorKind
 import com.example.core.proxy.ProxyCoreException
+import com.example.core.proxy.SingBoxConfigBuilder
 import com.example.core.proxy.TunInterfaceOptions
 import com.example.core.proxy.UnderlyingInterfaceInfo
 import com.example.core.proxy.VpnBypassSocketFactory
 import com.example.core.proxy.VpnTunnelConfig
+import com.example.data.local.dao.ConfigSourceDao
 import com.example.data.local.dao.ProxyConfigDao
 import com.example.data.local.mapper.toDomain
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.preferences.UserSettings
+import com.example.data.repository.BuiltInRepositoryRegistry
 import com.example.domain.model.ProxyConfig
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.CoroutineScope
@@ -65,6 +68,7 @@ class ProxyVpnService : VpnService() {
 
     @Inject lateinit var proxyCore: ProxyCore
     @Inject lateinit var configDao: ProxyConfigDao
+    @Inject lateinit var sourceDao: ConfigSourceDao
     @Inject lateinit var userPreferencesRepository: UserPreferencesRepository
     @Inject lateinit var vpnBypassSocketFactory: VpnBypassSocketFactory
     @Inject lateinit var vpnConnectionManager: VpnConnectionManager
@@ -146,8 +150,14 @@ class ProxyVpnService : VpnService() {
                     val effectiveExclude = (vpnConnectionManager.vpnState.value as? VpnState.Connected)?.config?.id
                         ?: activeConfigRef.get()?.id
                         ?: excludeId
-                    val candidates = configDao.getEnabledOrderedByBest().map { it.toDomain() }
-                    return candidates.firstOrNull { it.id != effectiveExclude } ?: candidates.firstOrNull()
+                    val settings = userPreferencesRepository.getCurrentSettings()
+                    val sources = sourceDao.getAllSources().map { it.toDomain() }
+                    val rawCandidates = configDao.getEnabledOrderedByBest().map { it.toDomain() }
+                    val eligibleCandidates = BuiltInRepositoryRegistry
+                        .filterEligibleConfigs(rawCandidates, sources, settings)
+                        .filter { SingBoxConfigBuilder.isConfigEngineCompatible(it) }
+                    val pool = eligibleCandidates.ifEmpty { rawCandidates }
+                    return pool.firstOrNull { it.id != effectiveExclude } ?: pool.firstOrNull()
                 }
 
                 override suspend fun requestSwitchTo(config: ProxyConfig, reason: SwitchReason) {
@@ -302,7 +312,7 @@ class ProxyVpnService : VpnService() {
         connectionJob = serviceScope.launch {
             val settings = userPreferencesRepository.getCurrentSettings()
             lastNotificationLanguage = settings.language
-            val targetConfig = resolveTargetConfig(requestedConfigId, settings.activeConfigId)
+            val targetConfig = resolveTargetConfig(requestedConfigId, settings)
             if (targetConfig == null) {
                 vpnConnectionManager.onServiceStartFailed(
                     errorKind = ProxyCoreErrorKind.CONFIG_INVALID,
@@ -394,13 +404,26 @@ class ProxyVpnService : VpnService() {
 
     private suspend fun resolveTargetConfig(
         requestedId: Long?,
-        persistedActiveId: Long?
+        settings: UserSettings
     ): ProxyConfig? {
         val explicit = requestedId?.let { configDao.getById(it)?.toDomain() }
         if (explicit != null) return explicit
-        val saved = persistedActiveId?.let { configDao.getById(it)?.toDomain() }?.takeIf { it.isEnabled }
+        val sources = sourceDao.getAllSources().map { it.toDomain() }
+        val sourcesById = sources.associateBy { it.id }
+        val saved = settings.activeConfigId
+            ?.let { configDao.getById(it)?.toDomain() }
+            ?.takeIf {
+                it.isEnabled &&
+                    SingBoxConfigBuilder.isConfigEngineCompatible(it) &&
+                    BuiltInRepositoryRegistry.isConfigEligible(it, sourcesById, settings)
+            }
         if (saved != null) return saved
-        return configDao.getEnabledOrderedByBest().firstOrNull()?.toDomain()
+        val rawCandidates = configDao.getEnabledOrderedByBest().map { it.toDomain() }
+        return BuiltInRepositoryRegistry
+            .filterEligibleConfigs(rawCandidates, sources, settings)
+            .firstOrNull { SingBoxConfigBuilder.isConfigEngineCompatible(it) }
+            ?: rawCandidates.firstOrNull { SingBoxConfigBuilder.isConfigEngineCompatible(it) }
+            ?: rawCandidates.firstOrNull()
     }
 
     private fun createPlatformCallbacks(

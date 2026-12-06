@@ -496,5 +496,45 @@ internal fun LiveTestingProgressStrip(
                 }
             }
         }
+        is TestProgress.Failed -> {
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer,
+                contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp).testTag("testing_failed_card")
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.testing_run_failed_title),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = progress.errorMessage,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (progress.partialOutcomes.isNotEmpty()) {
+                        val preservedStr = NumberFormatter.formatInteger(
+                            progress.partialOutcomes.size.toLong(),
+                            language,
+                            numeralsMode
+                        )
+                        Text(
+                            text = stringResource(R.string.testing_partial_outcomes_preserved, preservedStr),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                    progress.summary?.let { s ->
+                        Text(
+                            text = stringResource(R.string.testing_metric_duration, formatDurationHms(s.durationMs)),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+            }
+        }
     }
 }

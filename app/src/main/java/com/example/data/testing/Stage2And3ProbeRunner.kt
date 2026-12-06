@@ -6,6 +6,8 @@ import com.example.core.proxy.ProxyCoreErrorKind
 import com.example.core.proxy.ProxyCoreException
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.preferences.UserSettings
+import com.example.diagnostics.DiagnosticEventType
+import com.example.diagnostics.DiagnosticLogger
 import com.example.domain.model.ProxyConfig
 import com.example.domain.testing.TestErrorReason
 import kotlinx.coroutines.CancellationException
@@ -17,6 +19,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.ConnectionPool
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -111,9 +114,11 @@ class DefaultOkHttpProxiedProbeTransport @Inject constructor(
             Proxy.Type.SOCKS,
             InetSocketAddress(handle.listenHost, handle.socksPort)
         )
-        // Strict HTTP 204 probe with NO redirects (3xx = captive portal / failure).
+        val ephemeralPool = ConnectionPool(0, 1, TimeUnit.MILLISECONDS)
+        // Strict HTTP 204 probe with NO redirects (3xx = captive portal / failure) and isolated pool.
         val proxiedClient = baseOkHttpClient.newBuilder()
             .apply { interceptors().clear() }
+            .connectionPool(ephemeralPool)
             .followRedirects(false)
             .followSslRedirects(false)
             .proxy(socksProxy)
@@ -128,23 +133,27 @@ class DefaultOkHttpProxiedProbeTransport @Inject constructor(
             .build()
 
         val startNs = System.nanoTime()
-        executeCancellableCall(
-            call = proxiedClient.newCall(request),
-            onResponse = { response ->
-                val elapsedMs = ((System.nanoTime() - startNs) / 1_000_000L).toInt().coerceAtLeast(1)
-                if (response.code == 204) {
-                    HttpProbeAttemptResult.Success(elapsedMs)
-                } else {
-                    HttpProbeAttemptResult.Failure(TestErrorReason.HTTP_STATUS_UNEXPECTED)
+        try {
+            executeCancellableCall(
+                call = proxiedClient.newCall(request),
+                onResponse = { response ->
+                    val elapsedMs = ((System.nanoTime() - startNs) / 1_000_000L).toInt().coerceAtLeast(1)
+                    if (response.code == 204) {
+                        HttpProbeAttemptResult.Success(elapsedMs)
+                    } else {
+                        HttpProbeAttemptResult.Failure(TestErrorReason.HTTP_STATUS_UNEXPECTED)
+                    }
+                },
+                onError = { error ->
+                    when (error) {
+                        is SocketTimeoutException -> HttpProbeAttemptResult.Failure(TestErrorReason.TCP_TIMEOUT)
+                        else -> HttpProbeAttemptResult.Failure(TestErrorReason.HTTP_PROBE_FAILED)
+                    }
                 }
-            },
-            onError = { error ->
-                when (error) {
-                    is SocketTimeoutException -> HttpProbeAttemptResult.Failure(TestErrorReason.TCP_TIMEOUT)
-                    else -> HttpProbeAttemptResult.Failure(TestErrorReason.HTTP_PROBE_FAILED)
-                }
-            }
-        )
+            )
+        } finally {
+            runCatching { ephemeralPool.evictAll() }
+        }
     }
 
     override suspend fun downloadSpeedTest(
@@ -157,8 +166,10 @@ class DefaultOkHttpProxiedProbeTransport @Inject constructor(
             Proxy.Type.SOCKS,
             InetSocketAddress(handle.listenHost, handle.socksPort)
         )
+        val ephemeralPool = ConnectionPool(0, 1, TimeUnit.MILLISECONDS)
         val proxiedClient = baseOkHttpClient.newBuilder()
             .apply { interceptors().clear() }
+            .connectionPool(ephemeralPool)
             .proxy(socksProxy)
             .connectTimeout(timeoutMs.toLong().coerceAtMost(4_000L), TimeUnit.MILLISECONDS)
             .readTimeout(timeoutMs.toLong(), TimeUnit.MILLISECONDS)
@@ -171,39 +182,43 @@ class DefaultOkHttpProxiedProbeTransport @Inject constructor(
             .build()
 
         val startNs = System.nanoTime()
-        executeCancellableCall(
-            call = proxiedClient.newCall(request),
-            onResponse = { response ->
-                if (!response.isSuccessful) {
-                    SpeedProbeAttemptResult.Failure(TestErrorReason.SPEED_TEST_FAILED)
-                } else {
-                    val body = response.body
-                    if (body == null) {
+        try {
+            executeCancellableCall(
+                call = proxiedClient.newCall(request),
+                onResponse = { response ->
+                    if (!response.isSuccessful) {
                         SpeedProbeAttemptResult.Failure(TestErrorReason.SPEED_TEST_FAILED)
                     } else {
-                        var bytesRead = 0L
-                        val buffer = ByteArray(16_384)
-                        body.byteStream().use { stream ->
-                            while (bytesRead < maxBytes) {
-                                val read = stream.read(buffer)
-                                if (read == -1) break
-                                bytesRead += read
-                            }
-                        }
-                        val elapsedSec = ((System.nanoTime() - startNs) / 1_000_000_000.0).coerceAtLeast(0.01)
-                        if (bytesRead <= 0L) {
+                        val body = response.body
+                        if (body == null) {
                             SpeedProbeAttemptResult.Failure(TestErrorReason.SPEED_TEST_FAILED)
                         } else {
-                            val mbps = (bytesRead * 8.0) / elapsedSec / 1_000_000.0
-                            SpeedProbeAttemptResult.Success(mbps)
+                            var bytesRead = 0L
+                            val buffer = ByteArray(16_384)
+                            body.byteStream().use { stream ->
+                                while (bytesRead < maxBytes) {
+                                    val read = stream.read(buffer)
+                                    if (read == -1) break
+                                    bytesRead += read
+                                }
+                            }
+                            val elapsedSec = ((System.nanoTime() - startNs) / 1_000_000_000.0).coerceAtLeast(0.01)
+                            if (bytesRead <= 0L) {
+                                SpeedProbeAttemptResult.Failure(TestErrorReason.SPEED_TEST_FAILED)
+                            } else {
+                                val mbps = (bytesRead * 8.0) / elapsedSec / 1_000_000.0
+                                SpeedProbeAttemptResult.Success(mbps)
+                            }
                         }
                     }
+                },
+                onError = {
+                    SpeedProbeAttemptResult.Failure(TestErrorReason.SPEED_TEST_FAILED)
                 }
-            },
-            onError = {
-                SpeedProbeAttemptResult.Failure(TestErrorReason.SPEED_TEST_FAILED)
-            }
-        )
+            )
+        } finally {
+            runCatching { ephemeralPool.evictAll() }
+        }
     }
 
     override suspend fun uploadSpeedTest(
@@ -216,8 +231,10 @@ class DefaultOkHttpProxiedProbeTransport @Inject constructor(
             Proxy.Type.SOCKS,
             InetSocketAddress(handle.listenHost, handle.socksPort)
         )
+        val ephemeralPool = ConnectionPool(0, 1, TimeUnit.MILLISECONDS)
         val proxiedClient = baseOkHttpClient.newBuilder()
             .apply { interceptors().clear() }
+            .connectionPool(ephemeralPool)
             .proxy(socksProxy)
             .connectTimeout(timeoutMs.toLong().coerceAtMost(4_000L), TimeUnit.MILLISECONDS)
             .writeTimeout(timeoutMs.toLong(), TimeUnit.MILLISECONDS)
@@ -225,7 +242,7 @@ class DefaultOkHttpProxiedProbeTransport @Inject constructor(
             .callTimeout(timeoutMs.toLong(), TimeUnit.MILLISECONDS)
             .build()
 
-        val payloadSize = uploadBytes.coerceIn(65_536, 1_048_576)
+        val payloadSize = uploadBytes.coerceIn(65_536, 524_288)
         val payload = ByteArray(payloadSize)
         val body = payload.toRequestBody("application/octet-stream".toMediaType())
         val request = Request.Builder()
@@ -235,21 +252,25 @@ class DefaultOkHttpProxiedProbeTransport @Inject constructor(
             .build()
 
         val startNs = System.nanoTime()
-        executeCancellableCall(
-            call = proxiedClient.newCall(request),
-            onResponse = { response ->
-                val elapsedSec = ((System.nanoTime() - startNs) / 1_000_000_000.0).coerceAtLeast(0.01)
-                if (!response.isSuccessful) {
+        try {
+            executeCancellableCall(
+                call = proxiedClient.newCall(request),
+                onResponse = { response ->
+                    val elapsedSec = ((System.nanoTime() - startNs) / 1_000_000_000.0).coerceAtLeast(0.01)
+                    if (!response.isSuccessful) {
+                        SpeedProbeAttemptResult.Failure(TestErrorReason.SPEED_TEST_FAILED)
+                    } else {
+                        val mbps = (payloadSize * 8.0) / elapsedSec / 1_000_000.0
+                        SpeedProbeAttemptResult.Success(mbps)
+                    }
+                },
+                onError = {
                     SpeedProbeAttemptResult.Failure(TestErrorReason.SPEED_TEST_FAILED)
-                } else {
-                    val mbps = (payloadSize * 8.0) / elapsedSec / 1_000_000.0
-                    SpeedProbeAttemptResult.Success(mbps)
                 }
-            },
-            onError = {
-                SpeedProbeAttemptResult.Failure(TestErrorReason.SPEED_TEST_FAILED)
-            }
-        )
+            )
+        } finally {
+            runCatching { ephemeralPool.evictAll() }
+        }
     }
 
     private suspend fun <T> executeCancellableCall(
@@ -303,7 +324,8 @@ class Stage2And3ProbeRunner(
     private val proxyCore: ProxyCore,
     private val portAllocator: LocalPortAllocator,
     private val transport: ProxiedHttpProbeTransport,
-    private val probeUrlsProvider: suspend () -> List<String> = { UserSettings.DEFAULT_BASELINE_PROBE_URLS }
+    private val probeUrlsProvider: suspend () -> List<String> = { UserSettings.DEFAULT_BASELINE_PROBE_URLS },
+    private val diagnosticLogger: DiagnosticLogger? = null
 ) {
 
     @Inject
@@ -311,12 +333,14 @@ class Stage2And3ProbeRunner(
         proxyCore: ProxyCore,
         portAllocator: LocalPortAllocator,
         transport: ProxiedHttpProbeTransport,
-        userPreferencesRepository: UserPreferencesRepository
+        userPreferencesRepository: UserPreferencesRepository,
+        diagnosticLogger: DiagnosticLogger
     ) : this(
         proxyCore = proxyCore,
         portAllocator = portAllocator,
         transport = transport,
-        probeUrlsProvider = { userPreferencesRepository.getCurrentSettings().baselineProbeUrls }
+        probeUrlsProvider = { userPreferencesRepository.getCurrentSettings().baselineProbeUrls },
+        diagnosticLogger = diagnosticLogger
     )
 
     suspend fun runStage2(
@@ -389,8 +413,37 @@ class Stage2And3ProbeRunner(
             )
         } finally {
             withContext(NonCancellable) {
-                runCatching { handle?.let { proxyCore.stopLocalProbe(it) } }
-                portAllocator.release(socksPort)
+                try {
+                    val activeHandle = handle
+                    if (activeHandle != null) {
+                        diagnosticLogger?.logEvent(
+                            type = DiagnosticEventType.NATIVE_CLEANUP_STARTED,
+                            configId = config.id,
+                            stage = "STAGE2_REAL_HTTP",
+                            detail = "handle=${activeHandle.instanceId}"
+                        )
+                        try {
+                            proxyCore.stopLocalProbe(activeHandle)
+                            diagnosticLogger?.logEvent(
+                                type = DiagnosticEventType.NATIVE_CLEANUP_COMPLETED,
+                                configId = config.id,
+                                stage = "STAGE2_REAL_HTTP",
+                                detail = "handle=${activeHandle.instanceId}"
+                            )
+                        } catch (cleanupErr: Throwable) {
+                            diagnosticLogger?.logFailure(
+                                type = DiagnosticEventType.NATIVE_CLEANUP_FAILED,
+                                throwable = cleanupErr,
+                                configId = config.id,
+                                stage = "STAGE2_REAL_HTTP",
+                                detail = "handle=${activeHandle.instanceId}",
+                                flushImmediately = true
+                            )
+                        }
+                    }
+                } finally {
+                    portAllocator.release(socksPort)
+                }
             }
         }
     }
@@ -451,14 +504,18 @@ class Stage2And3ProbeRunner(
 
             val upMbps = if (measureUpload && downMbps != null) {
                 currentCoroutineContext().ensureActive()
-                val upResult = runCatching {
+                val upResult = try {
                     transport.uploadSpeedTest(
                         handle = activeHandle,
                         url = UPLOAD_SPEED_TEST_URL,
                         timeoutMs = timeoutMs,
                         uploadBytes = uploadBytes
                     )
-                }.getOrNull()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    null
+                }
                 (upResult as? SpeedProbeAttemptResult.Success)?.mbps
             } else {
                 null
@@ -475,8 +532,37 @@ class Stage2And3ProbeRunner(
             return Stage3SpeedBundleResult(null, null, TestErrorReason.SPEED_TEST_FAILED)
         } finally {
             withContext(NonCancellable) {
-                runCatching { handle?.let { proxyCore.stopLocalProbe(it) } }
-                portAllocator.release(socksPort)
+                try {
+                    val activeHandle = handle
+                    if (activeHandle != null) {
+                        diagnosticLogger?.logEvent(
+                            type = DiagnosticEventType.NATIVE_CLEANUP_STARTED,
+                            configId = config.id,
+                            stage = "STAGE3_SPEED",
+                            detail = "handle=${activeHandle.instanceId}"
+                        )
+                        try {
+                            proxyCore.stopLocalProbe(activeHandle)
+                            diagnosticLogger?.logEvent(
+                                type = DiagnosticEventType.NATIVE_CLEANUP_COMPLETED,
+                                configId = config.id,
+                                stage = "STAGE3_SPEED",
+                                detail = "handle=${activeHandle.instanceId}"
+                            )
+                        } catch (cleanupErr: Throwable) {
+                            diagnosticLogger?.logFailure(
+                                type = DiagnosticEventType.NATIVE_CLEANUP_FAILED,
+                                throwable = cleanupErr,
+                                configId = config.id,
+                                stage = "STAGE3_SPEED",
+                                detail = "handle=${activeHandle.instanceId}",
+                                flushImmediately = true
+                            )
+                        }
+                    }
+                } finally {
+                    portAllocator.release(socksPort)
+                }
             }
         }
     }

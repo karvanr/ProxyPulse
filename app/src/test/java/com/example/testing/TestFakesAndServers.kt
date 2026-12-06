@@ -8,6 +8,7 @@ import com.example.data.local.entity.ConfigSourceEntity
 import com.example.data.local.entity.ProxyConfigEntity
 import com.example.data.local.entity.RemovedConfigTombstoneEntity
 import com.example.data.local.entity.TestResultEntity
+import com.example.domain.model.VerificationStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import java.io.BufferedInputStream
@@ -357,6 +358,7 @@ open class FakeProxyConfigDaoBase : ProxyConfigDao {
     override suspend fun getEnabledOrderedByBest(): List<ProxyConfigEntity> = emptyList()
     override suspend fun getByIds(ids: List<Long>): List<ProxyConfigEntity> = emptyList()
     override suspend fun getAllNormalizedHashes(): List<String> = emptyList()
+    override suspend fun getUntestedEnabled(): List<ProxyConfigEntity> = emptyList()
     override suspend fun insertIgnore(configs: List<ProxyConfigEntity>): List<Long> = emptyList()
     override suspend fun insertIgnoreSingle(config: ProxyConfigEntity): Long = 0L
     override suspend fun update(config: ProxyConfigEntity) {}
@@ -369,6 +371,19 @@ open class FakeProxyConfigDaoBase : ProxyConfigDao {
         lastCountedFailureAtMs: Long?,
         healthScore: Int
     ) {}
+    override suspend fun updateTestMetricsExtended(
+        id: Long,
+        lastTestedAtMs: Long,
+        lastLatencyMs: Int?,
+        lastDownloadSpeedMbps: Double?,
+        lastUploadSpeedMbps: Double?,
+        packetLossPercent: Double?,
+        verificationStatus: VerificationStatus,
+        consecutiveFailures: Int,
+        lastCountedFailureAtMs: Long?,
+        healthScore: Int
+    ) {}
+    override suspend fun updateHostCountry(id: Long, hostCountryCode: String?, hostCountryFlag: String?) {}
     override suspend fun updateRemark(id: Long, newRemark: String) {}
     override suspend fun setFavorite(id: Long, favorite: Boolean) {}
     override suspend fun setEnabled(id: Long, enabled: Boolean) {}
@@ -380,6 +395,7 @@ open class FakeProxyConfigDaoBase : ProxyConfigDao {
 open class FakeConfigSourceDaoBase : ConfigSourceDao {
     override fun observeAllSources(): Flow<List<ConfigSourceEntity>> = emptyFlow()
     override suspend fun getEnabledSources(): List<ConfigSourceEntity> = emptyList()
+    override suspend fun getAllSources(): List<ConfigSourceEntity> = emptyList()
     override suspend fun getById(id: Long): ConfigSourceEntity? = null
     override suspend fun getByLocation(location: String): ConfigSourceEntity? = null
     override suspend fun insertIgnore(source: ConfigSourceEntity): Long = 0L
@@ -387,6 +403,7 @@ open class FakeConfigSourceDaoBase : ConfigSourceDao {
     override suspend fun setEnabled(id: Long, enabled: Boolean) {}
     override suspend fun updateSourceStats(id: Long, lastUpdatedAtMs: Long, lastFoundCount: Int, lastError: String?) {}
     override suspend fun updateSourceDetails(id: Long, name: String, location: String, telegramMaxPages: Int, telegramRecentLimit: Int) {}
+    override suspend fun markBuiltInMetadata(location: String, isBuiltIn: Boolean, builtInGroup: String?) {}
     override suspend fun deleteById(id: Long) {}
 }
 

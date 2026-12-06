@@ -27,6 +27,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.InetSocketAddress
@@ -34,7 +35,12 @@ import java.net.Proxy
 import java.net.ServerSocket
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import com.example.diagnostics.DiagnosticEventType
+import com.example.diagnostics.DiagnosticLogger
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -168,10 +174,24 @@ class SingBoxProxyCore(
     private val setupOptionsProvider: () -> LibboxSetupOptions? = { null },
     val maxConcurrentCoreInstances: Int = DEFAULT_MAX_CONCURRENT_CORE_INSTANCES,
     private val localPortAllocator: () -> Int = ::allocateLoopbackPort,
-    private val localSocksProber: suspend (LocalProxyHandle, String, Int) -> Int? = ::defaultHttp204SocksProbe
+    private val localSocksProber: suspend (LocalProxyHandle, String, Int) -> Int? = ::defaultHttp204SocksProbe,
+    private val diagnosticLogger: DiagnosticLogger? = null
 ) : ProxyCore {
 
     @Inject
+    constructor(
+        realRuntime: RealLibboxRuntime,
+        configBuilder: SingBoxConfigBuilder,
+        vpnBypassSocketFactory: VpnBypassSocketFactory,
+        diagnosticLogger: DiagnosticLogger
+    ) : this(
+        libboxRuntime = realRuntime,
+        configBuilder = configBuilder,
+        vpnBypassSocketFactory = vpnBypassSocketFactory,
+        setupOptionsProvider = { realRuntime.defaultSetupOptions() },
+        diagnosticLogger = diagnosticLogger
+    )
+
     constructor(
         realRuntime: RealLibboxRuntime,
         configBuilder: SingBoxConfigBuilder,
@@ -180,14 +200,15 @@ class SingBoxProxyCore(
         libboxRuntime = realRuntime,
         configBuilder = configBuilder,
         vpnBypassSocketFactory = vpnBypassSocketFactory,
-        setupOptionsProvider = { realRuntime.defaultSetupOptions() }
+        setupOptionsProvider = { realRuntime.defaultSetupOptions() },
+        diagnosticLogger = null
     )
 
     override val coreName: String = "sing-box (${configBuilder.targetVersion})"
 
     private val setupMutex = Mutex()
     private val vpnLifecycleMutex = Mutex()
-    private val coreInstanceSemaphore = Semaphore(maxConcurrentCoreInstances.coerceAtLeast(1))
+    private val probeInstanceSemaphore = Semaphore(maxConcurrentCoreInstances.coerceAtLeast(1))
 
     private val trafficStats = MutableStateFlow(CoreTrafficStats())
     private val unexpectedVpnExits = MutableSharedFlow<ProxyCoreException>(
@@ -195,8 +216,11 @@ class SingBoxProxyCore(
         onBufferOverflow = BufferOverflow.DROP_OLDEST
     )
     private val probeHandles = ConcurrentHashMap<String, LibboxServiceHandle>()
+    private val probeCacheFiles = ConcurrentHashMap<String, String>()
+    private val probeCacheSeq = AtomicLong(0L)
     private val activeVpnHandle = AtomicReference<LibboxServiceHandle?>(null)
-    private val vpnPermitHeld = AtomicBoolean(false)
+    private val activeVpnCacheFile = AtomicReference<String?>(null)
+    private val resolvedSetupOptions = AtomicReference<LibboxSetupOptions?>(null)
     private val setupCompleted = AtomicBoolean(false)
     private val statsScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var statsPollingJob: Job? = null
@@ -226,11 +250,18 @@ class SingBoxProxyCore(
             )
         }
 
+        val probeCachePath = allocateProbeCacheFilePath()
         val configJson = try {
-            configBuilder.buildProbeConfig(config = config, socksPort = socksPort)
+            configBuilder.buildProbeConfig(
+                config = config,
+                socksPort = socksPort,
+                cacheFilePath = probeCachePath
+            )
         } catch (e: ProxyCoreException) {
+            deleteCacheFileSafely(probeCachePath)
             return Result.failure(e)
         } catch (t: Throwable) {
+            deleteCacheFileSafely(probeCachePath)
             return Result.failure(
                 ProxyCoreException(
                     ProxyCoreErrorKind.CONFIG_INVALID,
@@ -250,7 +281,7 @@ class SingBoxProxyCore(
             override fun getCurrentDefaultInterface(): UnderlyingInterfaceInfo? = null
         }
 
-        coreInstanceSemaphore.acquire()
+        probeInstanceSemaphore.acquire()
         var permitTransferred = false
         var startedHandle: LibboxServiceHandle? = null
         return try {
@@ -264,10 +295,14 @@ class SingBoxProxyCore(
                 if (!callerContext.isActive) {
                     withContext(NonCancellable) {
                         libboxRuntime.stopService(startedHandle)
+                        deleteCacheFileSafely(probeCachePath)
                     }
                     throw CancellationException("Coroutine cancelled while probe startService was in flight")
                 }
                 probeHandles[startedHandle.handleId] = startedHandle
+                if (probeCachePath != null) {
+                    probeCacheFiles[startedHandle.handleId] = probeCachePath
+                }
                 permitTransferred = true
                 Result.success(
                     LocalProxyHandle(
@@ -277,6 +312,7 @@ class SingBoxProxyCore(
                     )
                 )
             } else {
+                deleteCacheFileSafely(probeCachePath)
                 Result.failure(
                     startResult.exceptionOrNull() ?: ProxyCoreException(
                         ProxyCoreErrorKind.CORE_RUNTIME,
@@ -288,25 +324,37 @@ class SingBoxProxyCore(
             withContext(NonCancellable) {
                 startedHandle?.let {
                     probeHandles.remove(it.handleId)
+                    probeCacheFiles.remove(it.handleId)
                     libboxRuntime.stopService(it)
                 }
+                deleteCacheFileSafely(probeCachePath)
             }
             throw e
         } finally {
             if (!permitTransferred) {
-                coreInstanceSemaphore.release()
+                deleteCacheFileSafely(probeCachePath)
+                probeInstanceSemaphore.release()
             }
         }
     }
 
     override suspend fun stopLocalProbe(handle: LocalProxyHandle) {
-        val serviceHandle = probeHandles.remove(handle.instanceId) ?: return
+        val serviceHandle = probeHandles.remove(handle.instanceId)
+        val probeCachePath = probeCacheFiles.remove(handle.instanceId)
+        if (serviceHandle == null) {
+            deleteCacheFileSafely(probeCachePath)
+            return
+        }
         try {
             withContext(NonCancellable) {
-                libboxRuntime.stopService(serviceHandle)
+                try {
+                    libboxRuntime.stopService(serviceHandle)
+                } finally {
+                    deleteCacheFileSafely(probeCachePath)
+                }
             }
         } finally {
-            coreInstanceSemaphore.release()
+            probeInstanceSemaphore.release()
         }
     }
 
@@ -328,19 +376,20 @@ class SingBoxProxyCore(
 
         val validJsonConfigs = ArrayList<Pair<Long, String>>(configs.size)
         val validConfigs = ArrayList<ProxyConfig>(configs.size)
-        val configPorts = HashMap<Long, Int>(configs.size)
 
         for (config in configs) {
-            val port = localPortAllocator()
+            if (!SingBoxConfigBuilder.isConfigEngineCompatible(config)) {
+                send(config.id to null)
+                continue
+            }
             val built = runCatching {
-                configBuilder.buildProbeConfig(config = config, socksPort = port)
+                configBuilder.buildProbeConfig(config = config, socksPort = 0)
             }.getOrNull()
             if (built == null) {
                 send(config.id to null)
             } else {
                 validConfigs.add(config)
                 validJsonConfigs.add(config.id to built)
-                configPorts[config.id] = port
             }
         }
 
@@ -354,28 +403,48 @@ class SingBoxProxyCore(
             return@channelFlow
         }
 
+        val workers = maxConcurrentCoreInstances.coerceIn(1, validConfigs.size)
+        val nextIndex = AtomicInteger(0)
         coroutineScope {
-            validConfigs.map { cfg ->
-                async {
-                    currentCoroutineContext().ensureActive()
-                    val port = configPorts[cfg.id] ?: localPortAllocator()
-                    var handle: LocalProxyHandle? = null
-                    val latency = try {
-                        val started = startLocalProbe(cfg, port)
-                        if (started.isSuccess) {
-                            handle = started.getOrThrow()
-                            localSocksProber(handle, url, timeoutMs)
-                        } else {
-                            null
+            repeat(workers) {
+                launch {
+                    while (isActive) {
+                        currentCoroutineContext().ensureActive()
+                        val idx = nextIndex.getAndIncrement()
+                        if (idx >= validConfigs.size) break
+                        val cfg = validConfigs[idx]
+                        val port = localPortAllocator()
+                        var handle: LocalProxyHandle? = null
+                        val latency = try {
+                            val started = startLocalProbe(cfg, port)
+                            if (started.isSuccess) {
+                                handle = started.getOrThrow()
+                                localSocksProber(handle, url, timeoutMs)
+                            } else {
+                                null
+                            }
+                        } finally {
+                            withContext(NonCancellable) {
+                                handle?.let { active ->
+                                    try {
+                                        stopLocalProbe(active)
+                                    } catch (cleanupErr: Throwable) {
+                                        diagnosticLogger?.logFailure(
+                                            type = DiagnosticEventType.NATIVE_CLEANUP_FAILED,
+                                            throwable = cleanupErr,
+                                            configId = cfg.id,
+                                            stage = "probeLatencyBatch",
+                                            detail = "handle=${active.instanceId}",
+                                            flushImmediately = true
+                                        )
+                                    }
+                                }
+                            }
                         }
-                    } finally {
-                        withContext(NonCancellable) {
-                            handle?.let { stopLocalProbe(it) }
-                        }
+                        send(cfg.id to latency)
                     }
-                    send(cfg.id to latency)
                 }
-            }.awaitAll()
+            }
         }
     }
 
@@ -420,8 +489,13 @@ class SingBoxProxyCore(
             )
         }
 
+        val vpnCachePath = resolveVpnCacheFilePath()
         val configJson = try {
-            configBuilder.buildVpnConfig(config = config, vpnConfig = vpnConfig)
+            configBuilder.buildVpnConfig(
+                config = config,
+                vpnConfig = vpnConfig,
+                cacheFilePath = vpnCachePath
+            )
         } catch (e: ProxyCoreException) {
             return@withLock Result.failure(e)
         } catch (t: Throwable) {
@@ -435,9 +509,8 @@ class SingBoxProxyCore(
         }
 
         stopVpnLocked()
+        cleanupVpnCacheFiles(vpnCachePath)
 
-        coreInstanceSemaphore.acquire()
-        var permitTransferred = false
         var startedHandle: LibboxServiceHandle? = null
         val wrappedCallbacks = object : LibboxPlatformCallbacks by platformCallbacks {
             override fun onServiceTerminated(error: ProxyCoreException?) {
@@ -457,15 +530,16 @@ class SingBoxProxyCore(
                 if (!callerContext.isActive) {
                     withContext(NonCancellable) {
                         libboxRuntime.stopService(startedHandle)
+                        deleteCacheFileSafely(vpnCachePath)
                     }
                     throw CancellationException("Coroutine cancelled while VPN startService was in flight")
                 }
+                activeVpnCacheFile.set(vpnCachePath)
                 activeVpnHandle.set(startedHandle)
-                vpnPermitHeld.set(true)
-                permitTransferred = true
                 startStatsPolling(startedHandle)
                 Result.success(Unit)
             } else {
+                deleteCacheFileSafely(vpnCachePath)
                 Result.failure(
                     result.exceptionOrNull() ?: ProxyCoreException(
                         ProxyCoreErrorKind.CORE_RUNTIME,
@@ -476,12 +550,9 @@ class SingBoxProxyCore(
         } catch (e: CancellationException) {
             withContext(NonCancellable) {
                 startedHandle?.let { libboxRuntime.stopService(it) }
+                deleteCacheFileSafely(vpnCachePath)
             }
             throw e
-        } finally {
-            if (!permitTransferred) {
-                coreInstanceSemaphore.release()
-            }
         }
     }
 
@@ -497,13 +568,17 @@ class SingBoxProxyCore(
         statsPollingJob?.cancel()
         statsPollingJob = null
         val active = activeVpnHandle.getAndSet(null)
+        val cachePath = activeVpnCacheFile.getAndSet(null)
         if (active != null) {
             withContext(NonCancellable) {
-                libboxRuntime.stopService(active)
+                try {
+                    libboxRuntime.stopService(active)
+                } finally {
+                    deleteCacheFileSafely(cachePath)
+                }
             }
-        }
-        if (vpnPermitHeld.getAndSet(false)) {
-            coreInstanceSemaphore.release()
+        } else {
+            deleteCacheFileSafely(cachePath)
         }
         trafficStats.value = CoreTrafficStats()
     }
@@ -517,9 +592,6 @@ class SingBoxProxyCore(
         if (activeVpnHandle.compareAndSet(current, null)) {
             statsPollingJob?.cancel()
             statsPollingJob = null
-            if (vpnPermitHeld.getAndSet(false)) {
-                coreInstanceSemaphore.release()
-            }
             trafficStats.value = CoreTrafficStats()
             unexpectedVpnExits.tryEmit(
                 error ?: ProxyCoreException(
@@ -536,9 +608,45 @@ class SingBoxProxyCore(
             ?: LibboxSetupOptions(basePath = ".", workingPath = ".", tempPath = ".")
         val result = libboxRuntime.setup(options)
         if (result.isSuccess) {
+            resolvedSetupOptions.set(options)
             setupCompleted.set(true)
         }
         result
+    }
+
+    private fun allocateProbeCacheFilePath(): String? {
+        val tempPath = resolvedSetupOptions.get()?.tempPath?.takeIf { it.isNotBlank() && it != "." }
+            ?: return null
+        val cacheDir = File(tempPath, "probe_caches")
+        val ready = runCatching { (cacheDir.mkdirs() || cacheDir.isDirectory) && cacheDir.canWrite() }
+            .getOrDefault(false)
+        if (!ready) return null
+        val file = File(cacheDir, "probe_${probeCacheSeq.incrementAndGet()}.db")
+        deleteCacheFileSafely(file.absolutePath)
+        return file.absolutePath
+    }
+
+    private fun resolveVpnCacheFilePath(): String? {
+        val workingPath = resolvedSetupOptions.get()?.workingPath?.takeIf { it.isNotBlank() && it != "." }
+            ?: return null
+        val dir = File(workingPath)
+        val ready = runCatching { (dir.mkdirs() || dir.isDirectory) && dir.canWrite() }
+            .getOrDefault(false)
+        if (!ready) return null
+        return File(dir, "vpn_cache.db").absolutePath
+    }
+
+    private fun cleanupVpnCacheFiles(vpnCachePath: String?) {
+        deleteCacheFileSafely(vpnCachePath)
+        val workingPath = resolvedSetupOptions.get()?.workingPath?.takeIf { it.isNotBlank() && it != "." }
+            ?: return
+        deleteCacheFileSafely(File(workingPath, "cache.db").absolutePath)
+    }
+
+    private fun deleteCacheFileSafely(path: String?) {
+        if (path.isNullOrBlank()) return
+        runCatching { File(path).delete() }
+        runCatching { File("$path.lock").delete() }
     }
 
     private fun startStatsPolling(handle: LibboxServiceHandle) {
@@ -554,7 +662,7 @@ class SingBoxProxyCore(
     }
 
     companion object {
-        const val DEFAULT_MAX_CONCURRENT_CORE_INSTANCES = 6
+        const val DEFAULT_MAX_CONCURRENT_CORE_INSTANCES = 3
 
         private fun allocateLoopbackPort(): Int =
             ServerSocket(0).use { it.localPort }
@@ -564,7 +672,9 @@ class SingBoxProxyCore(
             url: String,
             timeoutMs: Int
         ): Int? = withContext(Dispatchers.IO) {
+            val pool = ConnectionPool(0, 1, TimeUnit.MILLISECONDS)
             val client = OkHttpClient.Builder()
+                .connectionPool(pool)
                 .proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress(handle.listenHost, handle.socksPort)))
                 .followRedirects(false)
                 .followSslRedirects(false)
@@ -577,15 +687,24 @@ class SingBoxProxyCore(
                 .header("Cache-Control", "no-cache")
                 .build()
             val startNs = System.nanoTime()
-            runCatching {
-                client.newCall(request).execute().use { resp ->
-                    if (resp.code == 204) {
-                        ((System.nanoTime() - startNs) / 1_000_000L).toInt().coerceAtLeast(1)
-                    } else {
-                        null
+            try {
+                try {
+                    client.newCall(request).execute().use { resp ->
+                        if (resp.code == 204) {
+                            ((System.nanoTime() - startNs) / 1_000_000L).toInt().coerceAtLeast(1)
+                        } else {
+                            null
+                        }
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Throwable) {
+                    null
                 }
-            }.getOrNull()
+            } finally {
+                runCatching { pool.evictAll() }
+                runCatching { client.dispatcher.executorService.shutdown() }
+            }
         }
     }
 }

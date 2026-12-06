@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -19,6 +20,7 @@ import com.example.data.preferences.ThemeMode
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.preferences.UserSettings
 import com.example.data.repository.ProxyRepository
+import com.example.diagnostics.DiagnosticLogger
 import com.example.domain.model.ProxyProtocol
 import com.example.vpn.SwitchReason
 import com.example.vpn.VpnConnectionManager
@@ -62,6 +64,8 @@ sealed interface SettingsFeedback {
     data class ClearedTestHistory(val count: Int) : SettingsFeedback
     data object ClearedCache : SettingsFeedback
     data object ClearedTombstones : SettingsFeedback
+    data object ClearedDiagnostics : SettingsFeedback
+    data object DiagnosticsExportFailed : SettingsFeedback
     data object SettingsSaved : SettingsFeedback
     data object RoutingReconnectApplied : SettingsFeedback
     data object InvalidTelegramMirrorUrl : SettingsFeedback
@@ -78,7 +82,7 @@ data class SettingsUiState(
 )
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(
+class SettingsViewModel private constructor(
     @ApplicationContext private val appContext: Context,
     private val userPreferencesRepository: UserPreferencesRepository,
     private val localeManager: LocaleManager,
@@ -86,8 +90,56 @@ class SettingsViewModel @Inject constructor(
     private val proxyRepository: ProxyRepository,
     private val vpnConnectionManager: VpnConnectionManager,
     singBoxConfigBuilder: SingBoxConfigBuilder,
-    proxyCore: ProxyCore
+    proxyCore: ProxyCore,
+    private val diagnosticLogger: DiagnosticLogger?,
+    @Suppress("UNUSED_PARAMETER") marker: Unit
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        @ApplicationContext appContext: Context,
+        userPreferencesRepository: UserPreferencesRepository,
+        localeManager: LocaleManager,
+        workScheduler: WorkScheduler,
+        proxyRepository: ProxyRepository,
+        vpnConnectionManager: VpnConnectionManager,
+        singBoxConfigBuilder: SingBoxConfigBuilder,
+        proxyCore: ProxyCore,
+        diagnosticLogger: DiagnosticLogger
+    ) : this(
+        appContext = appContext,
+        userPreferencesRepository = userPreferencesRepository,
+        localeManager = localeManager,
+        workScheduler = workScheduler,
+        proxyRepository = proxyRepository,
+        vpnConnectionManager = vpnConnectionManager,
+        singBoxConfigBuilder = singBoxConfigBuilder,
+        proxyCore = proxyCore,
+        diagnosticLogger = diagnosticLogger,
+        marker = Unit
+    )
+
+    constructor(
+        appContext: Context,
+        userPreferencesRepository: UserPreferencesRepository,
+        localeManager: LocaleManager,
+        workScheduler: WorkScheduler,
+        proxyRepository: ProxyRepository,
+        vpnConnectionManager: VpnConnectionManager,
+        singBoxConfigBuilder: SingBoxConfigBuilder,
+        proxyCore: ProxyCore
+    ) : this(
+        appContext = appContext,
+        userPreferencesRepository = userPreferencesRepository,
+        localeManager = localeManager,
+        workScheduler = workScheduler,
+        proxyRepository = proxyRepository,
+        vpnConnectionManager = vpnConnectionManager,
+        singBoxConfigBuilder = singBoxConfigBuilder,
+        proxyCore = proxyCore,
+        diagnosticLogger = null,
+        marker = Unit
+    )
 
     private val supportsTlsFragment = singBoxConfigBuilder.supportsTlsFragment()
     private val coreName = proxyCore.coreName
@@ -104,6 +156,9 @@ class SettingsViewModel @Inject constructor(
 
     private val _feedback = MutableStateFlow<SettingsFeedback?>(null)
     val feedback: StateFlow<SettingsFeedback?> = _feedback.asStateFlow()
+
+    private val _diagnosticReport = MutableStateFlow("")
+    val diagnosticReport: StateFlow<String> = _diagnosticReport.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -474,6 +529,57 @@ class SettingsViewModel @Inject constructor(
             }
             _cacheBytes.value = computeSingBoxCacheBytes()
             _feedback.value = SettingsFeedback.ClearedCache
+        }
+    }
+
+    fun refreshDiagnosticReport() {
+        val logger = diagnosticLogger ?: return
+        viewModelScope.launch {
+            val report = withContext(Dispatchers.IO) {
+                logger.buildSanitizedDiagnosticReport()
+            }
+            _diagnosticReport.value = report
+        }
+    }
+
+    fun shareDiagnostics(onReady: (Intent) -> Unit) {
+        val logger = diagnosticLogger ?: run {
+            _feedback.value = SettingsFeedback.DiagnosticsExportFailed
+            return
+        }
+        viewModelScope.launch {
+            val intent = withContext(Dispatchers.IO) {
+                runCatching {
+                    val file = logger.exportDiagnosticsFile(appContext.cacheDir)
+                    val uri = FileProvider.getUriForFile(
+                        appContext,
+                        "${appContext.packageName}.fileprovider",
+                        file
+                    )
+                    Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                }.getOrNull()
+            }
+            if (intent != null) {
+                onReady(intent)
+            } else {
+                _feedback.value = SettingsFeedback.DiagnosticsExportFailed
+            }
+        }
+    }
+
+    fun clearDiagnostics() {
+        val logger = diagnosticLogger ?: return
+        viewModelScope.launch {
+            val report = withContext(Dispatchers.IO) {
+                logger.clearDiagnostics()
+                logger.buildSanitizedDiagnosticReport()
+            }
+            _diagnosticReport.value = report
+            _feedback.value = SettingsFeedback.ClearedDiagnostics
         }
     }
 

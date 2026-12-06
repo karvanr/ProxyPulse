@@ -18,7 +18,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
 import java.net.InetAddress
 import java.net.Socket
 import java.util.concurrent.CopyOnWriteArrayList
@@ -112,6 +115,9 @@ class FakeLibboxRuntime(
 }
 
 class SingBoxProxyCoreTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
 
     private fun testConfig(id: Long = 1L) = ProxyConfig(
         id = id,
@@ -340,5 +346,53 @@ class SingBoxProxyCoreTest {
         assertFalse(core.isCoreBinaryAvailable())
         val err = core.startLocalProbe(testConfig(), 18081).exceptionOrNull() as ProxyCoreException
         assertEquals(ProxyCoreErrorKind.CORE_RUNTIME, err.kind)
+    }
+
+    @Test
+    fun `concurrent local probes use unique ephemeral cache_file paths and delete cache files on stop`() = runTest {
+        val baseDir = tempFolder.newFolder("sb_base")
+        val workDir = tempFolder.newFolder("sb_work")
+        val tmpDir = tempFolder.newFolder("sb_tmp")
+        val fakeRuntime = FakeLibboxRuntime(isAvailable = true)
+        val core = SingBoxProxyCore(
+            libboxRuntime = fakeRuntime,
+            configBuilder = SingBoxConfigBuilder(),
+            vpnBypassSocketFactory = DefaultVpnBypassSocketFactory(),
+            setupOptionsProvider = {
+                LibboxSetupOptions(
+                    basePath = baseDir.absolutePath,
+                    workingPath = workDir.absolutePath,
+                    tempPath = tmpDir.absolutePath
+                )
+            },
+            maxConcurrentCoreInstances = 3
+        )
+
+        val h1 = core.startLocalProbe(testConfig(1L), socksPort = 26001).getOrThrow()
+        val h2 = core.startLocalProbe(testConfig(2L), socksPort = 26002).getOrThrow()
+        val h3 = core.startLocalProbe(testConfig(3L), socksPort = 26003).getOrThrow()
+
+        val pathRegex = Regex("\"path\":\\s*\"([^\"]+)\"")
+        val emittedPaths = fakeRuntime.startedServices.mapNotNull { inv ->
+            assertTrue(inv.configJson.contains("\"enabled\": false"))
+            assertTrue(inv.configJson.contains("\"store_rdrc\": false"))
+            pathRegex.find(inv.configJson)?.groupValues?.get(1)
+        }
+        assertEquals(3, emittedPaths.size)
+        assertEquals("Every concurrent probe must have an isolated cache DB path", 3, emittedPaths.toSet().size)
+
+        // Simulate bbolt creating files on disk at those paths and verify stopLocalProbe deletes them
+        emittedPaths.forEach { p ->
+            File(p).writeText("simulated-bbolt-pages")
+            File("$p.lock").writeText("")
+        }
+        core.stopLocalProbe(h1)
+        core.stopLocalProbe(h2)
+        core.stopLocalProbe(h3)
+
+        emittedPaths.forEach { p ->
+            assertFalse("Expected probe cache file $p to be deleted on stop", File(p).exists())
+            assertFalse("Expected probe lock file $p.lock to be deleted on stop", File("$p.lock").exists())
+        }
     }
 }

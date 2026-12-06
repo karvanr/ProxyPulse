@@ -3,6 +3,7 @@ package com.example.vpn
 import com.example.core.proxy.CoreTrafficStats
 import com.example.core.proxy.ProxyCore
 import com.example.core.proxy.ProxyCoreErrorKind
+import com.example.core.proxy.SingBoxConfigBuilder
 import com.example.data.local.dao.ConfigSourceDao
 import com.example.data.local.dao.ProxyConfigDao
 import com.example.data.local.mapper.toDomain
@@ -179,7 +180,9 @@ class VpnConnectionManager(
         val sourcesById = sources.associateBy { it.id }
         val preferred = settings.activeConfigId?.let { configDao.getById(it)?.toDomain() }
             ?.takeIf { cfg ->
-                cfg.isEnabled && (sourceDao == null || BuiltInRepositoryRegistry.isConfigEligible(cfg, sourcesById, settings))
+                cfg.isEnabled &&
+                    SingBoxConfigBuilder.isConfigEngineCompatible(cfg) &&
+                    (sourceDao == null || BuiltInRepositoryRegistry.isConfigEligible(cfg, sourcesById, settings))
             }
         val best = preferred ?: run {
             val allEnabled = configDao.getEnabledOrderedByBest().map { it.toDomain() }
@@ -188,7 +191,8 @@ class VpnConnectionManager(
             } else {
                 BuiltInRepositoryRegistry.filterEligibleConfigs(allEnabled, sources, settings)
             }
-            eligible.firstOrNull()
+            eligible.firstOrNull { SingBoxConfigBuilder.isConfigEngineCompatible(it) }
+                ?: eligible.firstOrNull()
         }
 
         if (best == null) {

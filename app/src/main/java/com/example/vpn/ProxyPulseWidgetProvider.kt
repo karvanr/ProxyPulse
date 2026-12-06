@@ -12,9 +12,12 @@ import android.widget.RemoteViews
 import com.example.MainActivity
 import com.example.R
 import com.example.core.i18n.LocaleManager
+import com.example.core.proxy.SingBoxConfigBuilder
+import com.example.data.local.dao.ConfigSourceDao
 import com.example.data.local.dao.ProxyConfigDao
 import com.example.data.local.mapper.toDomain
 import com.example.data.preferences.UserPreferencesRepository
+import com.example.data.repository.BuiltInRepositoryRegistry
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
@@ -36,6 +39,7 @@ class ProxyPulseWidgetProvider : AppWidgetProvider() {
     interface WidgetEntryPoint {
         fun vpnConnectionManager(): VpnConnectionManager
         fun configDao(): ProxyConfigDao
+        fun sourceDao(): ConfigSourceDao
         fun userPreferencesRepository(): UserPreferencesRepository
         fun localeManager(): LocaleManager
     }
@@ -153,10 +157,24 @@ class ProxyPulseWidgetProvider : AppWidgetProvider() {
             val ep = entryPoint(context) ?: return
             val manager = ep.vpnConnectionManager()
             val prefs = ep.userPreferencesRepository().getCurrentSettings()
+            val sources = runCatching { ep.sourceDao().getAllSources().map { it.toDomain() } }
+                .getOrDefault(emptyList())
+            val sourcesById = sources.associateBy { it.id }
             val selectedConfig = prefs.activeConfigId
                 ?.let { runCatching { ep.configDao().getById(it)?.toDomain() }.getOrNull() }
-                ?.takeIf { it.isEnabled }
-                ?: runCatching { ep.configDao().getEnabledOrderedByBest().firstOrNull()?.toDomain() }.getOrNull()
+                ?.takeIf {
+                    it.isEnabled &&
+                        SingBoxConfigBuilder.isConfigEngineCompatible(it) &&
+                        BuiltInRepositoryRegistry.isConfigEligible(it, sourcesById, prefs)
+                }
+                ?: runCatching {
+                    val enabled = ep.configDao().getEnabledOrderedByBest().map { it.toDomain() }
+                    BuiltInRepositoryRegistry
+                        .filterEligibleConfigs(enabled, sources, prefs)
+                        .firstOrNull { SingBoxConfigBuilder.isConfigEngineCompatible(it) }
+                        ?: enabled.firstOrNull { SingBoxConfigBuilder.isConfigEngineCompatible(it) }
+                        ?: enabled.firstOrNull()
+                }.getOrNull()
 
             val display = ProxyPulseWidgetStateMapper.map(
                 baseContext = context,

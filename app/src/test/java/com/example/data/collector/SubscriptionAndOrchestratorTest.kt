@@ -14,6 +14,7 @@ import com.example.domain.collector.CollectionProgress
 import com.example.domain.collector.IpCountryResolver
 import com.example.domain.model.ConfigSource
 import com.example.domain.model.SourceType
+import com.example.domain.model.VerificationStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -257,6 +258,7 @@ class SubscriptionAndOrchestratorTest {
 
         override fun observeAllSources(): Flow<List<ConfigSourceEntity>> = flow
         override suspend fun getEnabledSources(): List<ConfigSourceEntity> = items.filter { it.isEnabled }
+        override suspend fun getAllSources(): List<ConfigSourceEntity> = items.toList()
         override suspend fun getById(id: Long): ConfigSourceEntity? = items.firstOrNull { it.id == id }
         override suspend fun getByLocation(location: String): ConfigSourceEntity? = items.firstOrNull { it.location == location }
 
@@ -315,6 +317,15 @@ class SubscriptionAndOrchestratorTest {
             }
         }
 
+        override suspend fun markBuiltInMetadata(location: String, isBuiltIn: Boolean, builtInGroup: String?) {
+            items.forEachIndexed { idx, item ->
+                if (item.location == location) {
+                    items[idx] = item.copy(isBuiltIn = isBuiltIn, builtInGroup = builtInGroup)
+                }
+            }
+            flow.value = items.toList()
+        }
+
         override suspend fun deleteById(id: Long) {
             items.removeAll { it.id == id }
             flow.value = items.toList()
@@ -334,6 +345,7 @@ class SubscriptionAndOrchestratorTest {
         override suspend fun getEnabledOrderedByBest(): List<ProxyConfigEntity> = items.filter { it.isEnabled }
         override suspend fun getByIds(ids: List<Long>): List<ProxyConfigEntity> = items.filter { it.id in ids }
         override suspend fun getAllNormalizedHashes(): List<String> = items.map { it.normalizedHash }
+        override suspend fun getUntestedEnabled(): List<ProxyConfigEntity> = items.filter { it.isEnabled && it.lastTestedAtMs == null }
 
         override suspend fun insertIgnore(configs: List<ProxyConfigEntity>): List<Long> =
             configs.map { insertIgnoreSingle(it) }
@@ -355,6 +367,19 @@ class SubscriptionAndOrchestratorTest {
             lastCountedFailureAtMs: Long?,
             healthScore: Int
         ) {}
+        override suspend fun updateTestMetricsExtended(
+            id: Long,
+            lastTestedAtMs: Long,
+            lastLatencyMs: Int?,
+            lastDownloadSpeedMbps: Double?,
+            lastUploadSpeedMbps: Double?,
+            packetLossPercent: Double?,
+            verificationStatus: VerificationStatus,
+            consecutiveFailures: Int,
+            lastCountedFailureAtMs: Long?,
+            healthScore: Int
+        ) {}
+        override suspend fun updateHostCountry(id: Long, hostCountryCode: String?, hostCountryFlag: String?) {}
         override suspend fun updateRemark(id: Long, newRemark: String) {}
         override suspend fun setFavorite(id: Long, favorite: Boolean) {}
         override suspend fun setEnabled(id: Long, enabled: Boolean) {}

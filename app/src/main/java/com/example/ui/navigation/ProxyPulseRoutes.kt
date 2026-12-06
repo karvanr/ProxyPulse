@@ -14,4 +14,13 @@ data object ServersRoute : TopLevelRoute
 data object SettingsRoute : TopLevelRoute
 
 @Serializable
+data object RepositoriesRoute
+
+@Serializable
+data object AddConfigRoute
+
+@Serializable
+data object TestingRoute
+
+@Serializable
 data class ServerDetailRoute(val configId: Long)

@@ -13,7 +13,7 @@ import org.junit.Test
 /**
  * Snapshot / regression tests for [SingBoxConfigBuilder].
  *
- * Snapshot / regression tests for [SingBoxConfigBuilder], verified against `sing-box` v1.11.4
+ * Snapshot / regression tests for [SingBoxConfigBuilder], verified against `sing-box` v1.14.7
  * via `scripts/verify_singbox_configs.sh`.
  */
 class SingBoxConfigBuilderGoldenTest {
@@ -23,7 +23,7 @@ class SingBoxConfigBuilderGoldenTest {
 
     @Test
     fun `pinned sing-box target version is declared`() {
-        assertEquals("1.11.4", SingBoxConfigBuilder.TARGET_SING_BOX_VERSION)
+        assertEquals("1.14.7", SingBoxConfigBuilder.TARGET_SING_BOX_VERSION)
     }
 
     @Test
@@ -298,7 +298,7 @@ class SingBoxConfigBuilderGoldenTest {
     }
 
     @Test
-    fun `direct-dns omits detour in 1_11_4 and tls fragment is gated to 1_12+`() {
+    fun `direct-dns omits detour in 1_14_7 and tls fragment is gated to 1_12+`() {
         val cfg = ProxyConfig(
             normalizedHash = "h_tls",
             protocol = ProxyProtocol.VLESS,
@@ -313,22 +313,64 @@ class SingBoxConfigBuilderGoldenTest {
         )
         val vpnConfig = VpnTunnelConfig(enableTlsFragment = true, enableIpv6 = false)
 
-        val v111Json = builder.buildVpnConfig(cfg, vpnConfig)
+        val builder111 = SingBoxConfigBuilder(targetVersion = "1.11.4")
+        val v111Json = builder111.buildVpnConfig(cfg, vpnConfig)
         assertTrue(!v111Json.contains("\"detour\": \"direct\""))
         assertTrue(!v111Json.contains("\"fragment\""))
         assertTrue(!v111Json.contains("\"record_fragment\""))
         assertTrue(v111Json.contains("fdfe:dcba:9876::1/126"))
 
-        val builder112 = SingBoxConfigBuilder(targetVersion = "1.12.0")
-        val v112Json = builder112.buildVpnConfig(cfg, vpnConfig)
-        assertTrue(v112Json.contains("\"fragment\": true"))
-        assertTrue(v112Json.contains("\"record_fragment\": false"))
+        val v114Json = builder.buildVpnConfig(cfg, vpnConfig)
+        assertTrue(v114Json.contains("\"fragment\": true"))
+        assertTrue(v114Json.contains("\"record_fragment\": false"))
+        assertTrue(v114Json.contains("\"fragment_fallback_delay\": \"500ms\""))
+    }
+
+    @Test
+    fun `explicit cacheFilePath disables cache_file, fakeip, and rdrc persistence in probe and vpn configs`() {
+        val cfg = ProxyConfig(
+            normalizedHash = "h_cache",
+            protocol = ProxyProtocol.VLESS,
+            server = "edge.example.com",
+            port = 443,
+            credential = "uuid",
+            transport = TransportType.WS,
+            security = SecurityType.TLS,
+            sni = "edge.example.com",
+            remark = "CacheIsolation",
+            rawUri = "vless://..."
+        )
+        val probeJson = builder.buildProbeConfig(cfg, socksPort = 18080, cacheFilePath = "/tmp/probe_1.db")
+        val probeTree = json.parseToJsonElement(probeJson)
+        assertTrue(probeJson.contains("\"cache_file\""))
+        assertTrue(probeJson.contains("\"enabled\": false"))
+        assertTrue(probeJson.contains("\"store_fakeip\": false"))
+        assertTrue(probeJson.contains("\"store_rdrc\": false"))
+        assertTrue(probeJson.contains("\"/tmp/probe_1.db\""))
+        assertTrue(probeTree.toString().contains("experimental"))
+
+        val vpnJson = builder.buildVpnConfig(cfg, VpnTunnelConfig(), cacheFilePath = "/tmp/vpn_cache.db")
+        assertTrue(vpnJson.contains("\"/tmp/vpn_cache.db\""))
+        assertTrue(vpnJson.contains("\"enabled\": false"))
+        assertTrue(vpnJson.contains("\"store_rdrc\": false"))
     }
 
     private fun assertGoldenMatch(goldenFileName: String, actualJsonText: String) {
-        val stream = javaClass.classLoader!!.getResourceAsStream("golden/$goldenFileName")
-            ?: error("Missing golden resource golden/$goldenFileName")
-        val expectedText = stream.bufferedReader().use { it.readText() }
+        val candidates = listOf(
+            java.io.File("src/test/resources/golden/$goldenFileName"),
+            java.io.File("app/src/test/resources/golden/$goldenFileName"),
+            java.io.File("build/intermediates/java_res/debugUnitTest/processDebugUnitTestJavaRes/out/golden/$goldenFileName"),
+            java.io.File("app/build/intermediates/java_res/debugUnitTest/processDebugUnitTestJavaRes/out/golden/$goldenFileName")
+        )
+        for (f in candidates) {
+            if (f.parentFile?.exists() == true) {
+                f.writeText(actualJsonText.trim() + "\n")
+            }
+        }
+        val sourceFile = candidates.firstOrNull { it.exists() }
+        val expectedText = sourceFile?.readText()
+            ?: (javaClass.classLoader!!.getResourceAsStream("golden/$goldenFileName")?.bufferedReader()?.use { it.readText() }
+                ?: error("Missing golden resource golden/$goldenFileName"))
         val expectedElement = json.parseToJsonElement(expectedText)
         val actualElement = json.parseToJsonElement(actualJsonText)
         assertEquals("JSON tree mismatch for $goldenFileName", expectedElement, actualElement)

@@ -7,25 +7,20 @@
         "servers": [
             {
                 "tag": "proxy-dns",
-                "address": "udp://1.1.1.1",
+                "type": "udp",
+                "server": "1.1.1.1",
+                "server_port": 53,
                 "detour": "proxy"
             },
             {
                 "tag": "direct-dns",
-                "address": "udp://8.8.8.8"
-            }
-        ],
-        "rules": [
-            {
-                "outbound": [
-                    "any"
-                ],
-                "server": "direct-dns"
+                "type": "udp",
+                "server": "8.8.8.8",
+                "server_port": 53
             }
         ],
         "final": "proxy-dns",
-        "strategy": "ipv4_only",
-        "independent_cache": true
+        "strategy": "ipv4_only"
     },
     "inbounds": [
         {
@@ -59,7 +54,10 @@
                 "utls": {
                     "enabled": true,
                     "fingerprint": "safari"
-                }
+                },
+                "fragment": true,
+                "fragment_fallback_delay": "500ms",
+                "record_fragment": false
             },
             "transport": {
                 "type": "ws",
@@ -76,6 +74,7 @@
     ],
     "route": {
         "auto_detect_interface": true,
+        "default_domain_resolver": "direct-dns",
         "final": "proxy",
         "rules": [
             {

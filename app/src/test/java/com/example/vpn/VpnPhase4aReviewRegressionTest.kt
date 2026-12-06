@@ -21,6 +21,7 @@ import com.example.domain.model.ProxyConfig
 import com.example.domain.model.ProxyProtocol
 import com.example.domain.model.SecurityType
 import com.example.domain.model.TransportType
+import com.example.domain.model.VerificationStatus
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -402,6 +403,7 @@ class VpnPhase4aReviewRegressionTest {
             items.filter { it.isEnabled }.sortedByDescending { it.healthScore }
         override suspend fun getByIds(ids: List<Long>): List<ProxyConfigEntity> = items.filter { it.id in ids }
         override suspend fun getAllNormalizedHashes(): List<String> = items.map { it.normalizedHash }
+        override suspend fun getUntestedEnabled(): List<ProxyConfigEntity> = items.filter { it.isEnabled && it.lastTestedAtMs == null }
         override suspend fun insertIgnore(configs: List<ProxyConfigEntity>): List<Long> = emptyList()
         override suspend fun insertIgnoreSingle(config: ProxyConfigEntity): Long = -1L
         override suspend fun update(config: ProxyConfigEntity) {}
@@ -410,6 +412,13 @@ class VpnPhase4aReviewRegressionTest {
             lastDownloadSpeedMbps: Double?, consecutiveFailures: Int,
             lastCountedFailureAtMs: Long?, healthScore: Int
         ) {}
+        override suspend fun updateTestMetricsExtended(
+            id: Long, lastTestedAtMs: Long, lastLatencyMs: Int?,
+            lastDownloadSpeedMbps: Double?, lastUploadSpeedMbps: Double?,
+            packetLossPercent: Double?, verificationStatus: VerificationStatus,
+            consecutiveFailures: Int, lastCountedFailureAtMs: Long?, healthScore: Int
+        ) {}
+        override suspend fun updateHostCountry(id: Long, hostCountryCode: String?, hostCountryFlag: String?) {}
         override suspend fun updateRemark(id: Long, newRemark: String) {}
         override suspend fun setFavorite(id: Long, favorite: Boolean) {}
         override suspend fun setEnabled(id: Long, enabled: Boolean) {}

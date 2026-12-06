@@ -178,7 +178,7 @@ class Phase7AutomationAndAutoConnectTest {
             ipCountryResolver = NoOpIpCountryResolver
         )
         val fakeCore = object : ProxyCore {
-            override val coreName = "sing-box 1.11.4"
+            override val coreName = "sing-box 1.14.7"
             override fun isCoreBinaryAvailable() = true
             override suspend fun startLocalProbe(config: ProxyConfig, socksPort: Int) =
                 Result.success(LocalProxyHandle("h-${config.id}", "127.0.0.1", socksPort))
@@ -317,7 +317,7 @@ class Phase7AutomationAndAutoConnectTest {
             )
         )
         val fakeCore = object : ProxyCore {
-            override val coreName = "sing-box 1.11.4"
+            override val coreName = "sing-box 1.14.7"
             override fun isCoreBinaryAvailable() = true
             override suspend fun startLocalProbe(config: ProxyConfig, socksPort: Int) =
                 Result.failure<LocalProxyHandle>(IllegalStateException())
@@ -437,6 +437,7 @@ class Phase7AutomationAndAutoConnectTest {
         private val items = Collections.synchronizedList(initial.toMutableList())
         override fun observeAllSources(): Flow<List<ConfigSourceEntity>> = emptyFlow()
         override suspend fun getEnabledSources() = synchronized(items) { items.filter { it.isEnabled } }
+        override suspend fun getAllSources() = synchronized(items) { items.toList() }
         override suspend fun getById(id: Long) = synchronized(items) { items.firstOrNull { it.id == id } }
         override suspend fun getByLocation(location: String) = synchronized(items) { items.firstOrNull { it.location == location } }
         override suspend fun insertIgnore(source: ConfigSourceEntity): Long = -1L
@@ -444,6 +445,7 @@ class Phase7AutomationAndAutoConnectTest {
         override suspend fun setEnabled(id: Long, enabled: Boolean) {}
         override suspend fun updateSourceStats(id: Long, lastUpdatedAtMs: Long, lastFoundCount: Int, lastError: String?) {}
         override suspend fun updateSourceDetails(id: Long, name: String, location: String, telegramMaxPages: Int, telegramRecentLimit: Int) {}
+        override suspend fun markBuiltInMetadata(location: String, isBuiltIn: Boolean, builtInGroup: String?) {}
         override suspend fun deleteById(id: Long) {}
     }
 
@@ -460,6 +462,7 @@ class Phase7AutomationAndAutoConnectTest {
         override suspend fun getEnabledOrderedByBest() = synchronized(items) { items.filter { it.isEnabled } }
         override suspend fun getByIds(ids: List<Long>) = synchronized(items) { items.filter { it.id in ids } }
         override suspend fun getAllNormalizedHashes() = synchronized(items) { items.map { it.normalizedHash } }
+        override suspend fun getUntestedEnabled() = synchronized(items) { items.filter { it.isEnabled && it.lastTestedAtMs == null } }
         override suspend fun insertIgnore(configs: List<ProxyConfigEntity>): List<Long> = synchronized(items) {
             configs.map { entity ->
                 if (items.any { it.normalizedHash == entity.normalizedHash }) -1L
@@ -511,6 +514,7 @@ class Phase7AutomationAndAutoConnectTest {
             }
             emit()
         }
+        override suspend fun updateHostCountry(id: Long, hostCountryCode: String?, hostCountryFlag: String?) {}
         override suspend fun updateRemark(id: Long, newRemark: String) {}
         override suspend fun setFavorite(id: Long, favorite: Boolean) {}
         override suspend fun setEnabled(id: Long, enabled: Boolean) {}

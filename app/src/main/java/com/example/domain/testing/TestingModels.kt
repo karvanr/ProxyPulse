@@ -97,4 +97,10 @@ sealed interface TestProgress {
     ) : TestProgress
 
     data class Completed(val summary: TestRunSummary) : TestProgress
+
+    data class Failed(
+        val errorMessage: String,
+        val partialOutcomes: List<ConfigTestOutcome> = emptyList(),
+        val summary: TestRunSummary? = null
+    ) : TestProgress
 }

@@ -7,25 +7,18 @@
         "servers": [
             {
                 "tag": "proxy-dns",
-                "address": "udp://1.1.1.1",
+                "type": "udp",
+                "server": "1.1.1.1",
+                "server_port": 53,
                 "detour": "proxy"
             },
             {
                 "tag": "direct-dns",
-                "address": "local"
-            }
-        ],
-        "rules": [
-            {
-                "outbound": [
-                    "any"
-                ],
-                "server": "direct-dns"
+                "type": "local"
             }
         ],
         "final": "proxy-dns",
-        "strategy": "ipv4_only",
-        "independent_cache": true
+        "strategy": "ipv4_only"
     },
     "inbounds": [
         {
@@ -64,6 +57,7 @@
         }
     ],
     "route": {
+        "default_domain_resolver": "direct-dns",
         "final": "proxy",
         "rules": [
             {

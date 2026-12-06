@@ -821,3 +821,52 @@ internal fun ScoringWeightsDialog(
         }
     )
 }
+
+@Composable
+internal fun DiagnosticsReportDialog(
+    report: String,
+    onShare: () -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        modifier = Modifier.testTag("settings_diagnostics_dialog"),
+        title = { Text(stringResource(R.string.settings_diagnostics_dialog_title)) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                LtrText(
+                    text = report.ifBlank { stringResource(R.string.common_unknown) },
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        },
+        confirmButton = {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                TextButton(
+                    onClick = onClear,
+                    modifier = Modifier.testTag("settings_diagnostics_dialog_clear")
+                ) {
+                    Text(stringResource(R.string.common_clear))
+                }
+                TextButton(
+                    onClick = onShare,
+                    modifier = Modifier.testTag("settings_diagnostics_dialog_share")
+                ) {
+                    Text(stringResource(R.string.settings_diagnostics_export))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_close))
+            }
+        }
+    )
+}

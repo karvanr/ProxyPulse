@@ -34,6 +34,9 @@ import com.example.domain.testing.BestServerScorer
 import com.example.domain.testing.ConfigTestOutcome
 import com.example.domain.testing.TestProgress
 import com.example.domain.testing.TestRunOptions
+import com.example.diagnostics.DiagnosticEventType
+import com.example.diagnostics.DiagnosticLogger
+import com.example.diagnostics.DiagnosticSanitizer
 import com.example.vpn.SwitchReason
 import com.example.vpn.VpnConnectActionResult
 import com.example.vpn.VpnConnectionManager
@@ -41,7 +44,11 @@ import com.example.vpn.VpnErrorReason
 import com.example.vpn.VpnState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -49,10 +56,12 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 
 enum class ServersSectionTab {
@@ -123,7 +132,8 @@ data class ServersUiState(
     val settings: UserSettings = UserSettings(),
     val configCountsBySourceId: Map<Long, Int> = emptyMap(),
     val lastManualImportOutcome: ManualImportOutcome? = null,
-    val testStartedAtMs: Long? = null
+    val testStartedAtMs: Long? = null,
+    val bestCandidate: ProxyConfig? = null
 )
 
 sealed interface ServersUiEvent {
@@ -141,10 +151,11 @@ sealed interface ServersUiEvent {
     data class ManualImportFinished(val outcome: ManualImportOutcome) : ServersUiEvent
     data class TelegramProxyChecked(val reachable: Boolean) : ServersUiEvent
     data class GithubMirrorSaved(val valid: Boolean) : ServersUiEvent
+    data class TestRunFailed(val message: String) : ServersUiEvent
 }
 
 @HiltViewModel
-class ServersViewModel @Inject constructor(
+class ServersViewModel private constructor(
     @ApplicationContext private val appContext: Context,
     private val proxyRepository: ProxyRepository,
     private val sourceRepository: SourceRepository,
@@ -154,8 +165,64 @@ class ServersViewModel @Inject constructor(
     private val testingEngine: TestingEngine,
     private val ipCountryResolver: IpCountryResolver,
     private val vpnConnectionManager: VpnConnectionManager,
-    private val userPreferencesRepository: UserPreferencesRepository
+    private val userPreferencesRepository: UserPreferencesRepository,
+    private val diagnosticLogger: DiagnosticLogger?,
+    @Suppress("UNUSED_PARAMETER") marker: Unit
 ) : ViewModel() {
+
+    @Inject
+    constructor(
+        @ApplicationContext appContext: Context,
+        proxyRepository: ProxyRepository,
+        sourceRepository: SourceRepository,
+        telegramProxyRepository: TelegramProxyRepository,
+        collectionOrchestrator: CollectionOrchestrator,
+        manualImportHandler: ManualImportHandler,
+        testingEngine: TestingEngine,
+        ipCountryResolver: IpCountryResolver,
+        vpnConnectionManager: VpnConnectionManager,
+        userPreferencesRepository: UserPreferencesRepository,
+        diagnosticLogger: DiagnosticLogger
+    ) : this(
+        appContext = appContext,
+        proxyRepository = proxyRepository,
+        sourceRepository = sourceRepository,
+        telegramProxyRepository = telegramProxyRepository,
+        collectionOrchestrator = collectionOrchestrator,
+        manualImportHandler = manualImportHandler,
+        testingEngine = testingEngine,
+        ipCountryResolver = ipCountryResolver,
+        vpnConnectionManager = vpnConnectionManager,
+        userPreferencesRepository = userPreferencesRepository,
+        diagnosticLogger = diagnosticLogger,
+        marker = Unit
+    )
+
+    constructor(
+        appContext: Context,
+        proxyRepository: ProxyRepository,
+        sourceRepository: SourceRepository,
+        telegramProxyRepository: TelegramProxyRepository,
+        collectionOrchestrator: CollectionOrchestrator,
+        manualImportHandler: ManualImportHandler,
+        testingEngine: TestingEngine,
+        ipCountryResolver: IpCountryResolver,
+        vpnConnectionManager: VpnConnectionManager,
+        userPreferencesRepository: UserPreferencesRepository
+    ) : this(
+        appContext = appContext,
+        proxyRepository = proxyRepository,
+        sourceRepository = sourceRepository,
+        telegramProxyRepository = telegramProxyRepository,
+        collectionOrchestrator = collectionOrchestrator,
+        manualImportHandler = manualImportHandler,
+        testingEngine = testingEngine,
+        ipCountryResolver = ipCountryResolver,
+        vpnConnectionManager = vpnConnectionManager,
+        userPreferencesRepository = userPreferencesRepository,
+        diagnosticLogger = null,
+        marker = Unit
+    )
 
     private val _searchQuery = MutableStateFlow("")
     private val _sortBy = MutableStateFlow(ServerSortBy.COMPOSITE_BEST)
@@ -181,6 +248,8 @@ class ServersViewModel @Inject constructor(
 
     private var activeTestJob: Job? = null
     private var activeBatchJob: Job? = null
+    private val nextTestRunId = AtomicLong(0L)
+    private val activeTestRunId = AtomicLong(0L)
 
     private val filterControlsFlow = combine(
         _searchQuery,
@@ -270,6 +339,16 @@ class ServersViewModel @Inject constructor(
             .groupingBy { it }
             .eachCount()
 
+        val eligibleCompatible = BuiltInRepositoryRegistry
+            .filterEligibleConfigs(configs, data.sources, settings)
+            .filter { SingBoxConfigBuilder.isConfigEngineCompatible(it) }
+        val bestCandidate = BestServerScorer
+            .rankCandidates(eligibleCompatible, settings)
+            .firstOrNull()
+            ?.config
+            ?: eligibleCompatible.firstOrNull { isWorkingServer(it) }
+            ?: eligibleCompatible.maxByOrNull { scoresById[it.id] ?: 0 }
+
         ServersUiState(
             allConfigs = configs,
             filteredConfigs = filtered,
@@ -300,9 +379,10 @@ class ServersViewModel @Inject constructor(
             settings = settings,
             configCountsBySourceId = countsBySourceId,
             lastManualImportOutcome = ops.lastManualImportOutcome,
-            testStartedAtMs = ops.testStartedAtMs
+            testStartedAtMs = ops.testStartedAtMs,
+            bestCandidate = bestCandidate
         )
-    }.stateIn(
+    }.flowOn(Dispatchers.Default).stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = ServersUiState()
@@ -478,6 +558,10 @@ class ServersViewModel @Inject constructor(
     // --- Testing Controls ---
     fun startTestAll() = launchTestRun(null)
 
+    fun startTestDelayOnly() = launchTestRun(null, overrideRunSpeedTest = false)
+
+    fun startSpeedTestBatch() = launchTestRun(null, overrideRunSpeedTest = true)
+
     fun startTestVisible() {
         val visibleIds = uiState.value.filteredConfigs
             .filter { SingBoxConfigBuilder.isConfigEngineCompatible(it) }
@@ -516,42 +600,123 @@ class ServersViewModel @Inject constructor(
         launchTestRun(listOf(config.id))
     }
 
-    private fun launchTestRun(configIds: List<Long>?) {
-        activeTestJob?.cancel()
+    fun testSingleDelay(config: ProxyConfig) {
+        launchTestRun(listOf(config.id), overrideRunSpeedTest = false)
+    }
+
+    fun testSingleSpeed(config: ProxyConfig) {
+        launchTestRun(listOf(config.id), overrideRunSpeedTest = true)
+    }
+
+    private fun launchTestRun(
+        configIds: List<Long>?,
+        overrideRunSpeedTest: Boolean? = null
+    ) {
+        val runId = nextTestRunId.incrementAndGet()
+        activeTestRunId.set(runId)
+        val previousJob = activeTestJob
+        val effectiveSpeedTest = overrideRunSpeedTest ?: _runStage3SpeedTest.value
         _liveOutcomes.value = emptyMap()
         _testStartedAtMs.value = System.currentTimeMillis()
-        activeTestJob = viewModelScope.launch {
+        _testProgress.value = TestProgress.CheckingBaseline
+
+        val job = viewModelScope.launch(start = CoroutineStart.LAZY) {
+            previousJob?.cancelAndJoin()
+            if (activeTestRunId.get() != runId) return@launch
+
             val options = TestRunOptions(
                 configIds = configIds,
-                runStage3SpeedTest = _runStage3SpeedTest.value,
-                runUploadSpeedTest = _runStage3SpeedTest.value
+                runStage3SpeedTest = effectiveSpeedTest,
+                runUploadSpeedTest = effectiveSpeedTest
             )
-            testingEngine.runTestsFlow(options).collect { progress ->
-                _testProgress.value = progress
-                when (progress) {
-                    is TestProgress.Running -> {
-                        progress.latestOutcome?.let { outcome ->
-                            _liveOutcomes.update { it + (outcome.configId to outcome) }
-                        }
-                    }
-                    is TestProgress.Completed -> {
-                        if (progress.summary.outcomes.isNotEmpty()) {
-                            _liveOutcomes.update { existing ->
-                                existing + progress.summary.outcomes.associateBy { it.configId }
+            var terminalEmitted = false
+            try {
+                testingEngine.runTestsFlow(options).collect { progress ->
+                    if (activeTestRunId.get() != runId) return@collect
+                    _testProgress.value = progress
+                    when (progress) {
+                        is TestProgress.Running -> {
+                            progress.latestOutcome?.let { outcome ->
+                                _liveOutcomes.update { it + (outcome.configId to outcome) }
                             }
                         }
-                    }
-                    is TestProgress.Aborted -> {
-                        if (progress.summary.outcomes.isNotEmpty()) {
-                            _liveOutcomes.update { existing ->
-                                existing + progress.summary.outcomes.associateBy { it.configId }
+                        is TestProgress.Completed -> {
+                            terminalEmitted = true
+                            if (progress.summary.outcomes.isNotEmpty()) {
+                                _liveOutcomes.update { existing ->
+                                    existing + progress.summary.outcomes.associateBy { it.configId }
+                                }
                             }
                         }
+                        is TestProgress.Aborted -> {
+                            terminalEmitted = true
+                            if (progress.summary.outcomes.isNotEmpty()) {
+                                _liveOutcomes.update { existing ->
+                                    existing + progress.summary.outcomes.associateBy { it.configId }
+                                }
+                            }
+                        }
+                        is TestProgress.Failed -> {
+                            terminalEmitted = true
+                            if (progress.partialOutcomes.isNotEmpty()) {
+                                _liveOutcomes.update { existing ->
+                                    existing + progress.partialOutcomes.associateBy { it.configId }
+                                }
+                            }
+                            _events.tryEmit(ServersUiEvent.TestRunFailed(progress.errorMessage))
+                        }
+                        TestProgress.CheckingBaseline, TestProgress.Idle -> Unit
                     }
-                    TestProgress.CheckingBaseline, TestProgress.Idle -> Unit
+                }
+                if (!terminalEmitted && activeTestRunId.get() == runId) {
+                    val safeMsg = "Testing stream ended unexpectedly before completion"
+                    diagnosticLogger?.logFailure(
+                        type = DiagnosticEventType.BATCH_TEST_FAILED,
+                        throwable = IllegalStateException(safeMsg),
+                        sessionId = "vm-run-$runId",
+                        stage = "ServersViewModel.launchTestRun",
+                        flushImmediately = true
+                    )
+                    _testProgress.value = TestProgress.Failed(
+                        errorMessage = safeMsg,
+                        partialOutcomes = _liveOutcomes.value.values.toList()
+                    )
+                    _events.tryEmit(ServersUiEvent.TestRunFailed(safeMsg))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                diagnosticLogger?.logThrowableWithStackTrace(
+                    type = DiagnosticEventType.BATCH_TEST_FAILED,
+                    throwable = t,
+                    sessionId = "vm-run-$runId",
+                    stage = "ServersViewModel.launchTestRun",
+                    flushImmediately = true
+                )
+                if (activeTestRunId.get() == runId) {
+                    val safeMsg = DiagnosticSanitizer.sanitize(
+                        t.message?.takeIf { it.isNotBlank() }
+                            ?: t::class.java.simpleName
+                            ?: "Testing failed",
+                        200
+                    )
+                    _testProgress.value = TestProgress.Failed(
+                        errorMessage = safeMsg,
+                        partialOutcomes = _liveOutcomes.value.values.toList()
+                    )
+                    _events.tryEmit(ServersUiEvent.TestRunFailed(safeMsg))
+                }
+            } finally {
+                if (activeTestRunId.get() == runId) {
+                    _testStartedAtMs.value = null
+                }
+                if (activeTestJob === coroutineContext[Job]) {
+                    activeTestJob = null
                 }
             }
         }
+        activeTestJob = job
+        job.start()
     }
 
     fun pauseTests() = testingEngine.pause()
@@ -559,14 +724,15 @@ class ServersViewModel @Inject constructor(
     fun resumeTests() = testingEngine.resume()
 
     fun stopTests() {
+        activeTestRunId.incrementAndGet()
         activeTestJob?.cancel()
-        activeTestJob = null
         testingEngine.resume()
         _testProgress.value = TestProgress.Idle
         _testStartedAtMs.value = null
     }
 
     fun resetTestProgress() {
+        if (activeTestJob?.isActive == true) return
         _testProgress.value = TestProgress.Idle
         _testStartedAtMs.value = null
     }
@@ -597,11 +763,37 @@ class ServersViewModel @Inject constructor(
                 is VpnState.Switching -> vpnConnectionManager.switchTo(config, SwitchReason.MANUAL)
                 else -> vpnConnectionManager.connect(config)
             }
-            when (result) {
-                VpnConnectActionResult.Started -> Unit
-                is VpnConnectActionResult.PermissionRequired -> _events.tryEmit(ServersUiEvent.RequestVpnPermission)
-                is VpnConnectActionResult.Rejected -> _events.tryEmit(ServersUiEvent.ConnectRejected(result.reason))
+            handleConnectResult(result)
+        }
+    }
+
+    fun activateAutoBest() {
+        viewModelScope.launch {
+            val state = uiState.value
+            val candidate = state.bestCandidate
+            val isRunning = vpnConnectionManager.isTunnelActiveOrConnecting()
+            if (candidate != null) {
+                if (!candidate.isEnabled) {
+                    proxyRepository.setEnabled(candidate.id, true)
+                }
+                val result = if (isRunning) {
+                    vpnConnectionManager.switchTo(candidate, SwitchReason.MANUAL)
+                } else {
+                    vpnConnectionManager.connect(candidate)
+                }
+                handleConnectResult(result)
+            } else {
+                userPreferencesRepository.setActiveVpnSession(null, isRunning)
+                handleConnectResult(vpnConnectionManager.connectBest())
             }
+        }
+    }
+
+    private fun handleConnectResult(result: VpnConnectActionResult) {
+        when (result) {
+            VpnConnectActionResult.Started -> Unit
+            is VpnConnectActionResult.PermissionRequired -> _events.tryEmit(ServersUiEvent.RequestVpnPermission)
+            is VpnConnectActionResult.Rejected -> _events.tryEmit(ServersUiEvent.ConnectRejected(result.reason))
         }
     }
 

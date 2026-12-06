@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Info
@@ -89,6 +90,7 @@ fun SettingsRouteScreen(
     val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
     val isLoadingApps by viewModel.isLoadingApps.collectAsStateWithLifecycle()
     val feedback by viewModel.feedback.collectAsStateWithLifecycle()
+    val diagnosticReport by viewModel.diagnosticReport.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
 
@@ -126,6 +128,8 @@ fun SettingsRouteScreen(
             )
             SettingsFeedback.ClearedCache -> context.getString(R.string.settings_fb_cleared_cache)
             SettingsFeedback.ClearedTombstones -> context.getString(R.string.settings_fb_cleared_tombstones)
+            SettingsFeedback.ClearedDiagnostics -> context.getString(R.string.settings_fb_cleared_diagnostics)
+            SettingsFeedback.DiagnosticsExportFailed -> context.getString(R.string.settings_diagnostics_export_failed)
             SettingsFeedback.SettingsSaved -> context.getString(R.string.settings_fb_saved)
             SettingsFeedback.RoutingReconnectApplied -> context.getString(R.string.widget_action_reconnect)
             SettingsFeedback.InvalidTelegramMirrorUrl -> context.getString(R.string.settings_fb_invalid_mirror)
@@ -164,6 +168,7 @@ fun SettingsRouteScreen(
         onSetDynamicColor = viewModel::setDynamicColor,
         onSetKillSwitch = viewModel::setKillSwitchEnabled,
         onSetAutoSwitch = viewModel::setAutoSwitchEnabled,
+        onSetTlsFragment = viewModel::setTlsFragmentEnabled,
         onSaveDns = viewModel::saveDnsSettings,
         onLoadInstalledApps = viewModel::loadInstalledAppsIfNeeded,
         onSaveSplitTunnel = viewModel::saveSplitTunnelConfig,
@@ -184,7 +189,19 @@ fun SettingsRouteScreen(
         onClearDeadConfigs = viewModel::clearDeadConfigs,
         onClearTestHistory = viewModel::clearTestHistory,
         onClearCache = viewModel::clearSingBoxCache,
-        onClearTombstones = viewModel::clearTombstones
+        onClearTombstones = viewModel::clearTombstones,
+        diagnosticReport = diagnosticReport,
+        onRefreshDiagnostics = viewModel::refreshDiagnosticReport,
+        onShareDiagnostics = {
+            viewModel.shareDiagnostics { intent ->
+                runCatching {
+                    context.startActivity(
+                        Intent.createChooser(intent, context.getString(R.string.settings_diagnostics_export))
+                    )
+                }
+            }
+        },
+        onClearDiagnostics = viewModel::clearDiagnostics
     )
 }
 
@@ -220,13 +237,18 @@ fun SettingsScreen(
     onClearTombstones: () -> Unit,
     modifier: Modifier = Modifier,
     isLoadingApps: Boolean = false,
+    onSetTlsFragment: (Boolean) -> Unit = {},
     onReconnectToApplyRouting: () -> Unit = {},
     onSetTestTimeoutMs: (Int) -> Unit = {},
     onSetAutomationPreferences: (Boolean, Boolean, Boolean, Boolean, Boolean) -> Unit = { _, _, _, _, _ -> },
     onSetAutoConnectSettings: (Boolean, Boolean, Boolean, Boolean, Int, Int, Int, Boolean) -> Unit = { _, _, _, _, _, _, _, _ -> },
     onSetAutoConnectFilters: (ProxyProtocol?, Set<String>, Set<String>) -> Unit = { _, _, _ -> },
     onSetScoringWeights: (Int, Int, Int, Int, Int) -> Unit = { _, _, _, _, _ -> },
-    onResetAutoConnectConsent: () -> Unit = {}
+    onResetAutoConnectConsent: () -> Unit = {},
+    diagnosticReport: String = "",
+    onRefreshDiagnostics: () -> Unit = {},
+    onShareDiagnostics: () -> Unit = {},
+    onClearDiagnostics: () -> Unit = {}
 ) {
     val settings = uiState.settings
     val language = settings.language
@@ -242,6 +264,7 @@ fun SettingsScreen(
     var showBaselineUrlsDialog by remember { mutableStateOf(false) }
     var showAutoConnectFiltersDialog by remember { mutableStateOf(false) }
     var showWeightsDialog by remember { mutableStateOf(false) }
+    var showDiagnosticsDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -591,6 +614,16 @@ fun SettingsScreen(
                             onCheckedChange = onSetAutoSwitch,
                             testTag = "settings_auto_switch_toggle"
                         )
+                        if (uiState.supportsTlsFragment) {
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            SettingsSwitchRow(
+                                title = stringResource(R.string.settings_tls_fragment),
+                                subtitle = stringResource(R.string.settings_tls_fragment_desc),
+                                checked = settings.enableTlsFragment,
+                                onCheckedChange = onSetTlsFragment,
+                                testTag = "settings_tls_fragment_toggle"
+                            )
+                        }
                     }
                 }
 
@@ -838,6 +871,38 @@ fun SettingsScreen(
                     }
                 }
 
+                // 8b. Diagnostics
+                item {
+                    SettingsSectionCard(
+                        icon = Icons.Rounded.BugReport,
+                        title = stringResource(R.string.settings_sec_diagnostics)
+                    ) {
+                        SettingsActionRow(
+                            title = stringResource(R.string.settings_diagnostics_view),
+                            subtitle = stringResource(R.string.settings_diagnostics_view_desc),
+                            onClick = {
+                                onRefreshDiagnostics()
+                                showDiagnosticsDialog = true
+                            },
+                            testTag = "settings_diagnostics_view_row"
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        SettingsActionRow(
+                            title = stringResource(R.string.settings_diagnostics_export),
+                            subtitle = stringResource(R.string.settings_diagnostics_export_desc),
+                            onClick = onShareDiagnostics,
+                            testTag = "settings_diagnostics_export_row"
+                        )
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        SettingsActionRow(
+                            title = stringResource(R.string.settings_diagnostics_clear),
+                            subtitle = stringResource(R.string.settings_diagnostics_clear_desc),
+                            onClick = onClearDiagnostics,
+                            testTag = "settings_diagnostics_clear_row"
+                        )
+                    }
+                }
+
                 // 9. About
                 item {
                     SettingsSectionCard(
@@ -1037,6 +1102,15 @@ fun SettingsScreen(
                     Text(stringResource(R.string.common_cancel))
                 }
             }
+        )
+    }
+
+    if (showDiagnosticsDialog) {
+        DiagnosticsReportDialog(
+            report = diagnosticReport,
+            onShare = onShareDiagnostics,
+            onClear = onClearDiagnostics,
+            onDismiss = { showDiagnosticsDialog = false }
         )
     }
 }

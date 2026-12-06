@@ -1,11 +1,15 @@
 package com.example
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import androidx.work.ExistingPeriodicWorkPolicy
 import com.example.data.preferences.UserPreferencesRepository
 import com.example.data.repository.SourceRepository
+import com.example.diagnostics.DiagnosticEventType
+import com.example.diagnostics.DiagnosticLogger
 import com.example.vpn.ProxyVpnService
 import com.example.vpn.VpnConnectionManager
 import com.example.worker.StartupAutomationCoordinator
@@ -40,6 +44,9 @@ class ProxyPulseApp : Application(), Configuration.Provider {
     @Inject
     lateinit var startupAutomationCoordinator: StartupAutomationCoordinator
 
+    @Inject
+    lateinit var diagnosticLogger: DiagnosticLogger
+
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override val workManagerConfiguration: Configuration
@@ -49,7 +56,12 @@ class ProxyPulseApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        diagnosticLogger.installGlobalExceptionHandler()
+        registerLifecycleDiagnostics()
         schedulePeriodicSyncOnStartup()
+        appScope.launch(Dispatchers.IO) {
+            diagnosticLogger.recordPreviousProcessExitReasons()
+        }
         appScope.launch {
             sourceRepository.initializeBuiltInSources()
             vpnConnectionManager.reconcileAfterProcessDeath(
@@ -57,6 +69,60 @@ class ProxyPulseApp : Application(), Configuration.Provider {
             )
             startupAutomationCoordinator.startIfNeeded()
         }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (::diagnosticLogger.isInitialized) {
+            diagnosticLogger.logEvent(
+                type = DiagnosticEventType.APPLICATION_LIFECYCLE_CHANGED,
+                stage = "onTrimMemory",
+                detail = "level=$level"
+            )
+        }
+    }
+
+    private fun registerLifecycleDiagnostics() {
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+                diagnosticLogger.logEvent(
+                    type = DiagnosticEventType.APPLICATION_LIFECYCLE_CHANGED,
+                    stage = "activity_created",
+                    detail = activity.javaClass.simpleName
+                )
+            }
+
+            override fun onActivityStarted(activity: Activity) = Unit
+
+            override fun onActivityResumed(activity: Activity) {
+                diagnosticLogger.logEvent(
+                    type = DiagnosticEventType.APPLICATION_LIFECYCLE_CHANGED,
+                    stage = "activity_resumed",
+                    detail = activity.javaClass.simpleName
+                )
+            }
+
+            override fun onActivityPaused(activity: Activity) = Unit
+
+            override fun onActivityStopped(activity: Activity) {
+                diagnosticLogger.logEvent(
+                    type = DiagnosticEventType.APPLICATION_LIFECYCLE_CHANGED,
+                    stage = "activity_stopped",
+                    detail = activity.javaClass.simpleName
+                )
+            }
+
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+
+            override fun onActivityDestroyed(activity: Activity) {
+                diagnosticLogger.logEvent(
+                    type = DiagnosticEventType.APPLICATION_LIFECYCLE_CHANGED,
+                    stage = "activity_destroyed",
+                    detail = "${activity.javaClass.simpleName} finishing=${activity.isFinishing}",
+                    flushImmediately = true
+                )
+            }
+        })
     }
 
     private fun schedulePeriodicSyncOnStartup() {

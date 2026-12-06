@@ -309,6 +309,7 @@ class Phase7DatabaseMigrationTest {
 
         override fun observeAllSources(): Flow<List<ConfigSourceEntity>> = flow
         override suspend fun getEnabledSources(): List<ConfigSourceEntity> = items.filter { it.isEnabled }
+        override suspend fun getAllSources(): List<ConfigSourceEntity> = items.toList()
         override suspend fun getById(id: Long): ConfigSourceEntity? = items.firstOrNull { it.id == id }
         override suspend fun getByLocation(location: String): ConfigSourceEntity? =
             items.firstOrNull { it.location == location }

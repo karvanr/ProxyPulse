@@ -87,6 +87,11 @@ android {
     // Keep all 5 app languages available inside the base AAB for instant in-app switching.
     language { enableSplit = false }
   }
+  packaging {
+    jniLibs {
+      useLegacyPackaging = true
+    }
+  }
 }
 
 ksp {

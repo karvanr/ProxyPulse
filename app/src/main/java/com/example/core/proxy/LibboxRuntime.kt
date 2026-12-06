@@ -7,24 +7,33 @@ import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Process
 import android.util.Log
+import com.example.diagnostics.DiagnosticEventType
+import com.example.diagnostics.DiagnosticLogger
 import dagger.hilt.android.qualifiers.ApplicationContext
 import go.Seq
-import io.nekohasekai.libbox.BoxService
+import io.nekohasekai.libbox.BridgeOptions
+import io.nekohasekai.libbox.BridgeSession
 import io.nekohasekai.libbox.CommandClient
 import io.nekohasekai.libbox.CommandClientHandler
 import io.nekohasekai.libbox.CommandClientOptions
 import io.nekohasekai.libbox.CommandServer
 import io.nekohasekai.libbox.CommandServerHandler
+import io.nekohasekai.libbox.ConnectionOwner
 import io.nekohasekai.libbox.Connections
 import io.nekohasekai.libbox.InterfaceUpdateListener
 import io.nekohasekai.libbox.Libbox
+import io.nekohasekai.libbox.LocalDNSTransport
+import io.nekohasekai.libbox.NeighborUpdateListener
 import io.nekohasekai.libbox.NetworkInterface
 import io.nekohasekai.libbox.NetworkInterfaceIterator
 import io.nekohasekai.libbox.Notification
 import io.nekohasekai.libbox.OutboundGroupIterator
+import io.nekohasekai.libbox.OverrideOptions
 import io.nekohasekai.libbox.PlatformInterface
+import io.nekohasekai.libbox.PlatformUser
 import io.nekohasekai.libbox.RoutePrefixIterator
 import io.nekohasekai.libbox.SetupOptions
+import io.nekohasekai.libbox.ShellSession
 import io.nekohasekai.libbox.StatusMessage
 import io.nekohasekai.libbox.StringIterator
 import io.nekohasekai.libbox.SystemProxyStatus
@@ -51,7 +60,12 @@ data class LibboxSetupOptions(
     val basePath: String,
     val workingPath: String,
     val tempPath: String,
-    val fixAndroidStack: Boolean = true
+    val fixAndroidStack: Boolean = true,
+    val useMemoryLimit: Boolean = true,
+    val stderrLogPath: String? = null,
+    val oomKillerDisabled: Boolean = true,
+    val oomKillerEnabled: Boolean = false,
+    val powerReportEnabled: Boolean = false
 )
 
 /**
@@ -182,7 +196,7 @@ interface LibboxRuntime {
 }
 
 /**
- * Production [LibboxRuntime] backed directly by `SagerNet/sing-box` `v1.11.4` (`app/libs/libbox.aar`).
+ * Production [LibboxRuntime] backed directly by `SagerNet/sing-box` `v1.14.7` (`app/libs/libbox.aar`).
  *
  * - Zero reflection (`Class.forName` is never used).
  * - Host-JVM / Robolectric safe: [isAvailable] guards `LinkageError` (`UnsatisfiedLinkError`,
@@ -193,18 +207,30 @@ interface LibboxRuntime {
  *   local Stage 2/3 probe instances.
  */
 @Singleton
-class RealLibboxRuntime @Inject constructor(
-    @ApplicationContext private val context: Context
+class RealLibboxRuntime private constructor(
+    private val context: Context,
+    private val diagnosticLogger: DiagnosticLogger?,
+    @Suppress("UNUSED_PARAMETER") marker: Unit
 ) : LibboxRuntime {
 
+    @Inject
+    constructor(
+        @ApplicationContext context: Context,
+        diagnosticLogger: DiagnosticLogger
+    ) : this(context = context, diagnosticLogger = diagnosticLogger, marker = Unit)
+
+    constructor(
+        context: Context
+    ) : this(context = context, diagnosticLogger = null, marker = Unit)
+
     private data class ActiveServiceRecord(
-        val boxService: BoxService,
+        val commandServer: CommandServer,
         val isVpnMode: Boolean,
         val callbacks: LibboxPlatformCallbacks,
-        val commandServer: CommandServer? = null,
         val commandClient: CommandClient? = null,
         val latestStats: AtomicReference<CoreTrafficStats> = AtomicReference(CoreTrafficStats()),
-        val stoppingIntentionally: AtomicBoolean = AtomicBoolean(false)
+        val stoppingIntentionally: AtomicBoolean = AtomicBoolean(false),
+        val closed: AtomicBoolean = AtomicBoolean(false)
     )
 
     private val handleSeq = AtomicInteger(0)
@@ -222,17 +248,20 @@ class RealLibboxRuntime @Inject constructor(
 
     fun defaultSetupOptions(): LibboxSetupOptions {
         val baseDir = File(context.filesDir, "singbox").apply { mkdirs() }
-        val workingDir = File(context.getExternalFilesDir(null) ?: baseDir, "working").apply { mkdirs() }
+        val workingDir = File(baseDir, "working").apply { mkdirs() }
         val tempDir = File(context.cacheDir, "singbox_tmp").apply { mkdirs() }
         return LibboxSetupOptions(
             basePath = baseDir.absolutePath,
             workingPath = workingDir.absolutePath,
             tempPath = tempDir.absolutePath,
-            fixAndroidStack = true
+            fixAndroidStack = true,
+            useMemoryLimit = true,
+            stderrLogPath = diagnosticLogger?.libboxStderrFilePath()
         )
     }
 
     override suspend fun setup(options: LibboxSetupOptions): Result<Unit> = withContext(Dispatchers.IO) {
+        cleanupStaleCacheFiles(options)
         if (!isAvailable) {
             return@withContext Result.failure(
                 ProxyCoreException(
@@ -246,11 +275,43 @@ class RealLibboxRuntime @Inject constructor(
             File(options.workingPath).mkdirs()
             File(options.tempPath).mkdirs()
             Seq.setContext(context.applicationContext)
+            options.stderrLogPath?.takeIf { it.isNotBlank() }?.let { stderrPath ->
+                runCatching { File(stderrPath).parentFile?.mkdirs() }
+            }
             Libbox.setup(buildLibboxSetupOptions(options))
             Libbox.setLocale(Locale.getDefault().toLanguageTag())
             Result.success(Unit)
         } catch (t: Throwable) {
+            diagnosticLogger?.logFailure(
+                type = DiagnosticEventType.TEST_CONFIGURATION_FAILED,
+                throwable = t,
+                stage = "libbox_setup",
+                flushImmediately = true
+            )
             Result.failure(classifyLibboxError(t, "Failed to initialize sing-box"))
+        }
+    }
+
+    internal fun cleanupStaleCacheFiles(options: LibboxSetupOptions) {
+        val dirsToClean = buildSet {
+            add(File(options.basePath))
+            add(File(options.workingPath))
+            runCatching { context.getExternalFilesDir(null) }.getOrNull()?.let { ext ->
+                add(File(ext, "working"))
+            }
+        }
+        val cacheFileNames = listOf("cache.db", "cache.db.lock", "vpn_cache.db", "vpn_cache.db.lock")
+        for (dir in dirsToClean) {
+            for (name in cacheFileNames) {
+                val target = File(dir, name)
+                if (target.exists()) {
+                    runCatching { target.delete() }
+                }
+            }
+        }
+        val probeCacheDir = File(options.tempPath, "probe_caches")
+        if (probeCacheDir.exists()) {
+            runCatching { probeCacheDir.deleteRecursively() }
         }
     }
 
@@ -269,7 +330,6 @@ class RealLibboxRuntime @Inject constructor(
 
         val isVpnMode = configJson.contains("\"${SingBoxConfigBuilder.TAG_TUN_IN}\"")
         val handleId = "libbox-${handleSeq.incrementAndGet()}"
-        var boxService: BoxService? = null
         var commandServer: CommandServer? = null
         var commandClient: CommandClient? = null
         val stoppingIntentionally = AtomicBoolean(false)
@@ -278,45 +338,52 @@ class RealLibboxRuntime @Inject constructor(
         try {
             val platformAdapter = AndroidPlatformInterfaceAdapter(
                 context = context.applicationContext,
-                callbacks = platformCallbacks
+                callbacks = platformCallbacks,
+                isVpnMode = isVpnMode,
+                diagnosticLogger = diagnosticLogger
             )
-            val createdService = Libbox.newService(configJson, platformAdapter)
-            boxService = createdService
-            createdService.start()
+
+            val serverHandler = object : CommandServerHandler {
+                override fun connectSSHAgent(): Int = -1
+
+                override fun getSystemProxyStatus(): SystemProxyStatus {
+                    return SystemProxyStatus().apply {
+                        available = false
+                        enabled = false
+                    }
+                }
+
+                override fun serviceReload() = Unit
+
+                override fun serviceStop() {
+                    if (!stoppingIntentionally.get()) {
+                        platformCallbacks.onServiceTerminated(null)
+                    }
+                }
+
+                override fun setSystemProxyEnabled(isEnabled: Boolean) = Unit
+
+                override fun triggerNativeCrash() = Unit
+
+                override fun writeDebugMessage(message: String?) = Unit
+            }
+
+            val server = CommandServer(serverHandler, platformAdapter)
+            commandServer = server
+
+            // Start the sing-box core service via startOrReloadService
+            server.startOrReloadService(configJson, OverrideOptions())
 
             if (isVpnMode) {
                 synchronized(vpnCommandLock) {
-                    val server = Libbox.newCommandServer(
-                        object : CommandServerHandler {
-                            override fun getSystemProxyStatus(): SystemProxyStatus {
-                                return SystemProxyStatus().apply {
-                                    available = false
-                                    enabled = false
-                                }
-                            }
-
-                            override fun postServiceClose() {
-                                if (!stoppingIntentionally.get()) {
-                                    platformCallbacks.onServiceTerminated(null)
-                                }
-                            }
-
-                            override fun serviceReload() = Unit
-
-                            override fun setSystemProxyEnabled(isEnabled: Boolean) = Unit
-                        },
-                        MAX_COMMAND_LOG_LINES
-                    )
                     runCatching {
                         server.start()
-                        server.setService(createdService)
-                        commandServer = server
 
                         val clientOptions = CommandClientOptions().apply {
-                            command = Libbox.CommandStatus
+                            addCommand(Libbox.CommandStatus)
                             statusInterval = STATUS_INTERVAL_NS
                         }
-                        val client = Libbox.newCommandClient(
+                        val client = CommandClient(
                             object : CommandClientHandler {
                                 override fun clearLogs() = Unit
                                 override fun connected() = Unit
@@ -326,10 +393,12 @@ class RealLibboxRuntime @Inject constructor(
                                     currentMode: String?
                                 ) = Unit
 
+                                override fun setDefaultLogLevel(level: Int) = Unit
                                 override fun updateClashMode(newMode: String?) = Unit
-                                override fun writeConnections(message: Connections?) = Unit
+                                override fun writeConnectionEvents(message: io.nekohasekai.libbox.ConnectionEvents?) = Unit
                                 override fun writeGroups(message: OutboundGroupIterator?) = Unit
-                                override fun writeLogs(messageList: StringIterator?) = Unit
+                                override fun writeLogs(messageList: io.nekohasekai.libbox.LogIterator?) = Unit
+                                override fun writeOutbounds(message: io.nekohasekai.libbox.OutboundGroupItemIterator?) = Unit
 
                                 override fun writeStatus(message: StatusMessage?) {
                                     if (message == null || !message.trafficAvailable) return
@@ -351,23 +420,26 @@ class RealLibboxRuntime @Inject constructor(
                     }.onFailure { cmdErr ->
                         safeLogW("CommandServer/CommandClient stats attach skipped: ${cmdErr.message}")
                         runCatching { commandClient?.disconnect() }
-                        runCatching { server.setService(null) }
-                        runCatching { server.close() }
                         commandClient = null
-                        commandServer = null
                     }
                 }
             }
 
             activeServices[handleId] = ActiveServiceRecord(
-                boxService = createdService,
+                commandServer = server,
                 isVpnMode = isVpnMode,
                 callbacks = platformCallbacks,
-                commandServer = commandServer,
                 commandClient = commandClient,
                 latestStats = latestStats,
                 stoppingIntentionally = stoppingIntentionally
             )
+            if (!isVpnMode) {
+                diagnosticLogger?.onNativeProbeCreated()
+                diagnosticLogger?.logEvent(
+                    type = DiagnosticEventType.NATIVE_TEST_INSTANCE_CREATED,
+                    detail = "handle=$handleId"
+                )
+            }
 
             Result.success(
                 LibboxServiceHandle(
@@ -378,26 +450,65 @@ class RealLibboxRuntime @Inject constructor(
         } catch (t: Throwable) {
             stoppingIntentionally.set(true)
             runCatching { commandClient?.disconnect() }
-            runCatching { commandServer?.setService(null) }
+            runCatching { commandServer?.closeService() }
             runCatching { commandServer?.close() }
-            runCatching { boxService?.close() }
             runCatching { platformCallbacks.stopInterfaceMonitor() }
+            if (!isVpnMode) {
+                diagnosticLogger?.logFailure(
+                    type = DiagnosticEventType.TEST_CONFIGURATION_FAILED,
+                    throwable = t,
+                    stage = "native_start",
+                    detail = "handle=$handleId"
+                )
+            }
             Result.failure(classifyLibboxError(t, "Failed to start sing-box service"))
         }
     }
 
     override suspend fun stopService(handle: LibboxServiceHandle) = withContext(Dispatchers.IO) {
         val record = activeServices.remove(handle.handleId) ?: return@withContext
+        if (!record.closed.compareAndSet(false, true)) return@withContext
         record.stoppingIntentionally.set(true)
+        if (!record.isVpnMode) {
+            diagnosticLogger?.logEvent(
+                type = DiagnosticEventType.NATIVE_CLEANUP_STARTED,
+                detail = "handle=${handle.handleId}"
+            )
+        }
         if (record.isVpnMode) {
             synchronized(vpnCommandLock) {
                 runCatching { record.commandClient?.disconnect() }
-                runCatching { record.commandServer?.setService(null) }
-                runCatching { record.commandServer?.close() }
             }
         }
-        runCatching { record.boxService.close() }
+        val closeServiceResult = runCatching { record.commandServer.closeService() }
+        val closeServerResult = runCatching { record.commandServer.close() }
         runCatching { record.callbacks.stopInterfaceMonitor() }
+        if (!record.isVpnMode) {
+            diagnosticLogger?.onNativeProbeClosed()
+            if (closeServiceResult.isFailure || closeServerResult.isFailure) {
+                val err = closeServiceResult.exceptionOrNull() ?: closeServerResult.exceptionOrNull()
+                diagnosticLogger?.logFailure(
+                    type = DiagnosticEventType.NATIVE_CLEANUP_FAILED,
+                    throwable = err,
+                    detail = "handle=${handle.handleId}",
+                    flushImmediately = true
+                )
+                diagnosticLogger?.logFailure(
+                    type = DiagnosticEventType.NATIVE_TEST_INSTANCE_CLOSED,
+                    throwable = err,
+                    detail = "handle=${handle.handleId} closeError"
+                )
+            } else {
+                diagnosticLogger?.logEvent(
+                    type = DiagnosticEventType.NATIVE_CLEANUP_COMPLETED,
+                    detail = "handle=${handle.handleId}"
+                )
+                diagnosticLogger?.logEvent(
+                    type = DiagnosticEventType.NATIVE_TEST_INSTANCE_CLOSED,
+                    detail = "handle=${handle.handleId}"
+                )
+            }
+        }
         Unit
     }
 
@@ -406,7 +517,7 @@ class RealLibboxRuntime @Inject constructor(
     }
 
     /**
-     * `libbox` v1.11.4 does not expose a standalone batch URL-test entrypoint over arbitrary config
+     * `libbox` v1.14.7 does not expose a standalone batch URL-test entrypoint over arbitrary config
      * JSONs (`CommandClient.urlTest` only tests groups inside an already-running service). Returns
      * `null` so [SingBoxProxyCore.probeLatencyBatch] runs bounded concurrent loopback probes.
      */
@@ -418,23 +529,30 @@ class RealLibboxRuntime @Inject constructor(
 
     private class AndroidPlatformInterfaceAdapter(
         private val context: Context,
-        private val callbacks: LibboxPlatformCallbacks
+        private val callbacks: LibboxPlatformCallbacks,
+        private val isVpnMode: Boolean,
+        private val diagnosticLogger: DiagnosticLogger?
     ) : PlatformInterface {
 
         override fun usePlatformAutoDetectInterfaceControl(): Boolean = true
 
         override fun autoDetectInterfaceControl(fd: Int) {
-            if (!callbacks.protectSocketFd(fd)) {
+            val protected = runCatching { callbacks.protectSocketFd(fd) }.getOrDefault(false)
+            if (!protected && isVpnMode) {
                 throw IllegalStateException("VpnService.protect($fd) returned false")
             }
         }
 
         override fun openTun(options: TunOptions): Int {
+            if (!isVpnMode) {
+                throw IllegalStateException("Local probe instance cannot open TUN")
+            }
             val tunInterfaceOptions = extractTunInterfaceOptions(options)
             return callbacks.openTun(tunInterfaceOptions).getOrThrow()
         }
 
         override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
+            if (!isVpnMode) return
             callbacks.startInterfaceMonitor(
                 DefaultInterfaceListener { info ->
                     forwardDefaultInterfaceUpdate(listener, info)
@@ -443,11 +561,12 @@ class RealLibboxRuntime @Inject constructor(
         }
 
         override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener) {
-            callbacks.stopInterfaceMonitor()
+            if (!isVpnMode) return
+            runCatching { callbacks.stopInterfaceMonitor() }
         }
 
         override fun getInterfaces(): NetworkInterfaceIterator {
-            val list = enumerateNetworkInterfaces(context)
+            val list = runCatching { enumerateNetworkInterfaces(context) }.getOrDefault(emptyList())
             return ListNetworkInterfaceIterator(list)
         }
 
@@ -455,42 +574,35 @@ class RealLibboxRuntime @Inject constructor(
 
         override fun includeAllNetworks(): Boolean = false
 
-        override fun useProcFS(): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
-
-        private val compatInvalidUid: Int
-            get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) Process.INVALID_UID else -1
-
         override fun findConnectionOwner(
             ipProtocol: Int,
             sourceAddress: String,
             sourcePort: Int,
             destinationAddress: String,
             destinationPort: Int
-        ): Int {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                return -1
+        ): ConnectionOwner {
+            val owner = ConnectionOwner()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                if (cm != null) {
+                    val uid = runCatching {
+                        val src = InetSocketAddress(InetAddress.getByName(sourceAddress), sourcePort)
+                        val dst = InetSocketAddress(InetAddress.getByName(destinationAddress), destinationPort)
+                        cm.getConnectionOwnerUid(ipProtocol, src, dst)
+                    }.getOrDefault(Process.INVALID_UID)
+                    if (uid != Process.INVALID_UID) {
+                        owner.userId = uid
+                        val pkg = runCatching {
+                            context.packageManager.getPackagesForUid(uid)?.firstOrNull().orEmpty()
+                        }.getOrDefault("")
+                        owner.userName = pkg
+                        if (pkg.isNotEmpty()) {
+                            owner.setAndroidPackageNames(ListStringIterator(listOf(pkg)))
+                        }
+                    }
+                }
             }
-            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-                ?: return Process.INVALID_UID
-            return runCatching {
-                val src = InetSocketAddress(InetAddress.getByName(sourceAddress), sourcePort)
-                val dst = InetSocketAddress(InetAddress.getByName(destinationAddress), destinationPort)
-                cm.getConnectionOwnerUid(ipProtocol, src, dst)
-            }.getOrDefault(Process.INVALID_UID)
-        }
-
-        override fun packageNameByUid(uid: Int): String {
-            return runCatching {
-                context.packageManager.getPackagesForUid(uid)?.firstOrNull().orEmpty()
-            }.getOrDefault("")
-        }
-
-        override fun uidByPackageName(packageName: String): Int {
-            return runCatching {
-                context.packageManager.getPackageUid(packageName, 0)
-            }.getOrElse {
-                compatInvalidUid
-            }
+            return owner
         }
 
         override fun readWIFIState(): WIFIState? = null
@@ -499,11 +611,44 @@ class RealLibboxRuntime @Inject constructor(
 
         override fun sendNotification(notification: Notification?) = Unit
 
-        override fun writeLog(message: String?) {
-            if (!message.isNullOrBlank()) {
-                safeLogD(message)
-            }
+        override fun cancelNotification(tag: String?, id: Int) = Unit
+
+        override fun checkPlatformShell() = Unit
+
+        override fun closeNeighborMonitor(listener: NeighborUpdateListener?) = Unit
+
+        override fun createBridge(options: BridgeOptions?): BridgeSession {
+            throw UnsupportedOperationException("Bridge not supported")
         }
+
+        override fun localDNSTransport(): LocalDNSTransport? = null
+
+        override fun lookupSFTPServer(): String = ""
+
+        override fun lookupUser(username: String?): PlatformUser? = null
+
+        override fun openShellSession(
+            user: PlatformUser?,
+            command: String?,
+            args: StringIterator?,
+            dir: String?,
+            cols: Int,
+            rows: Int
+        ): ShellSession {
+            throw UnsupportedOperationException("Shell not supported")
+        }
+
+        override fun readSystemSSHHostKey(): String = ""
+
+        override fun registerMyInterface(name: String?) = Unit
+
+        override fun startNeighborMonitor(listener: NeighborUpdateListener?) = Unit
+
+        override fun tailscaleHostname(): String = ""
+
+        override fun usePlatformBridge(): Boolean = false
+
+        override fun usePlatformShell(): Boolean = false
     }
 
     private class ListStringIterator(
@@ -542,6 +687,10 @@ class RealLibboxRuntime @Inject constructor(
                 workingPath = options.workingPath
                 tempPath = options.tempPath
                 fixAndroidStack = options.fixAndroidStack
+                logMaxLines = MAX_COMMAND_LOG_LINES.toLong()
+                oomKillerDisabled = options.oomKillerDisabled
+                oomKillerEnabled = options.oomKillerEnabled
+                powerReportEnabled = options.powerReportEnabled
             }
         }
 
@@ -551,6 +700,7 @@ class RealLibboxRuntime @Inject constructor(
         ) {
             if (info == null || info.interfaceIndex < 0 || info.interfaceName.isBlank()) {
                 listener.updateDefaultInterface("", -1, false, false)
+                runCatching { listener.updateNetworkPath("") }
             } else {
                 listener.updateDefaultInterface(
                     info.interfaceName,
@@ -558,6 +708,7 @@ class RealLibboxRuntime @Inject constructor(
                     info.isMetered,
                     false
                 )
+                runCatching { listener.updateNetworkPath(info.interfaceName) }
             }
         }
 
@@ -571,9 +722,9 @@ class RealLibboxRuntime @Inject constructor(
 
             val v4Primary = v4Prefixes.firstOrNull()
             val v6Primary = v6Prefixes.firstOrNull()
-            val dnsServer = runCatching { options.dnsServerAddress?.value }
-                .getOrNull()
-                ?.takeIf { it.isNotBlank() }
+            val dnsServers = runCatching { collectStrings(options.dnsServerAddress) }
+                .getOrDefault(emptyList())
+                .filter { it.isNotBlank() }
 
             return TunInterfaceOptions(
                 mtu = options.mtu.takeIf { it > 0 } ?: 1500,
@@ -583,7 +734,7 @@ class RealLibboxRuntime @Inject constructor(
                 inet6PrefixLength = v6Primary?.third ?: TunInterfaceOptions.DEFAULT_TUN_IPV6_PREFIX,
                 inet4Routes = explicitV4Routes.ifEmpty { autoV4Routes }.ifEmpty { listOf("0.0.0.0/0") },
                 inet6Routes = explicitV6Routes.ifEmpty { autoV6Routes }.ifEmpty { listOf("::/0") },
-                dnsAddresses = listOf(dnsServer ?: TunInterfaceOptions.DEFAULT_TUN_IPV4_DNS),
+                dnsAddresses = dnsServers.ifEmpty { listOf(TunInterfaceOptions.DEFAULT_TUN_IPV4_DNS) },
                 includePackages = collectStrings(options.includePackage).toSet(),
                 excludePackages = collectStrings(options.excludePackage).toSet()
             )

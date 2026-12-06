@@ -354,8 +354,13 @@ class StartupAutomationCoordinator(
                                 )
                             )
                         }
-                        val report = runCatching { collectionOrchestrator.collectSingleSource(source) }
-                            .getOrNull()
+                        val report = try {
+                            collectionOrchestrator.collectSingleSource(source)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (_: Throwable) {
+                            null
+                        }
                         if (report != null && report.isSuccess) {
                             succeeded++
                             totalAdded += report.newlyAddedCount
@@ -473,6 +478,13 @@ class StartupAutomationCoordinator(
                                 passedCount = progress.summary.stage2PassedCount,
                                 failedCount = progress.summary.failedCount
                             )
+                        )
+                    }
+                }
+                is TestProgress.Failed -> {
+                    _state.update {
+                        it.copy(
+                            testPhase = StartupTestPhase.Skipped("Auto-test failed: ${progress.errorMessage}")
                         )
                     }
                 }

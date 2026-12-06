@@ -115,8 +115,11 @@ class RealLibboxRuntimeTest {
     @Test
     fun `RealLibboxRuntime forwards default interface updates including null reset sentinel`() {
         val events = mutableListOf<String>()
-        val listener = InterfaceUpdateListener { name, index, isExpensive, isConstrained ->
-            events.add("$name:$index:$isExpensive:$isConstrained")
+        val listener = object : InterfaceUpdateListener {
+            override fun updateDefaultInterface(name: String, index: Int, isExpensive: Boolean, isConstrained: Boolean) {
+                events.add("$name:$index:$isExpensive:$isConstrained")
+            }
+            override fun updateNetworkPath(path: String) = Unit
         }
 
         RealLibboxRuntime.forwardDefaultInterfaceUpdate(
@@ -133,5 +136,27 @@ class RealLibboxRuntimeTest {
             listOf("wlan0:12:false:false", ":-1:false:false", ":-1:false:false"),
             events
         )
+    }
+
+    @Test
+    fun `RealLibboxRuntime keeps workingPath in internal filesDir and cleans stale bbolt cache files on setup`() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val runtime = RealLibboxRuntime(context)
+        val options = runtime.defaultSetupOptions()
+
+        assertTrue(options.workingPath.startsWith(context.filesDir.absolutePath))
+
+        val baseCache = java.io.File(options.basePath, "cache.db").apply { parentFile?.mkdirs(); writeText("corrupt") }
+        val workCache = java.io.File(options.workingPath, "cache.db").apply { parentFile?.mkdirs(); writeText("corrupt") }
+        val vpnCache = java.io.File(options.workingPath, "vpn_cache.db").apply { writeText("corrupt") }
+        val probeDir = java.io.File(options.tempPath, "probe_caches").apply { mkdirs() }
+        val probeFile = java.io.File(probeDir, "probe_99.db").apply { writeText("corrupt") }
+
+        runtime.setup(options)
+
+        assertFalse(baseCache.exists())
+        assertFalse(workCache.exists())
+        assertFalse(vpnCache.exists())
+        assertFalse(probeFile.exists())
     }
 }

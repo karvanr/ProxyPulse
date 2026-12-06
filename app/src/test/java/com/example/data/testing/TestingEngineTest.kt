@@ -19,6 +19,7 @@ import com.example.domain.model.SecurityType
 import com.example.domain.model.TestOutcomeStatus
 import com.example.domain.model.TestStage
 import com.example.domain.model.TransportType
+import com.example.domain.model.VerificationStatus
 import com.example.domain.testing.TestErrorReason
 import com.example.domain.testing.TestProgress
 import com.example.domain.testing.TestRunAbortReason
@@ -699,6 +700,9 @@ class TestingEngineTest {
         override suspend fun getAllNormalizedHashes(): List<String> =
             synchronized(items) { items.map { it.normalizedHash } }
 
+        override suspend fun getUntestedEnabled(): List<ProxyConfigEntity> =
+            synchronized(items) { items.filter { it.isEnabled && it.lastTestedAtMs == null } }
+
         override suspend fun insertIgnore(configs: List<ProxyConfigEntity>): List<Long> =
             synchronized(items) {
                 configs.map { entity ->
@@ -745,6 +749,38 @@ class TestingEngineTest {
             }
         }
 
+        override suspend fun updateTestMetricsExtended(
+            id: Long,
+            lastTestedAtMs: Long,
+            lastLatencyMs: Int?,
+            lastDownloadSpeedMbps: Double?,
+            lastUploadSpeedMbps: Double?,
+            packetLossPercent: Double?,
+            verificationStatus: VerificationStatus,
+            consecutiveFailures: Int,
+            lastCountedFailureAtMs: Long?,
+            healthScore: Int
+        ) {
+            synchronized(items) {
+                val idx = items.indexOfFirst { it.id == id }
+                if (idx >= 0) {
+                    val cur = items[idx]
+                    items[idx] = cur.copy(
+                        lastTestedAtMs = lastTestedAtMs,
+                        lastLatencyMs = lastLatencyMs,
+                        lastDownloadSpeedMbps = lastDownloadSpeedMbps ?: cur.lastDownloadSpeedMbps,
+                        lastUploadSpeedMbps = lastUploadSpeedMbps ?: cur.lastUploadSpeedMbps,
+                        packetLossPercent = packetLossPercent,
+                        verificationStatus = verificationStatus,
+                        consecutiveFailures = consecutiveFailures,
+                        lastCountedFailureAtMs = lastCountedFailureAtMs,
+                        healthScore = healthScore
+                    )
+                }
+            }
+        }
+
+        override suspend fun updateHostCountry(id: Long, hostCountryCode: String?, hostCountryFlag: String?) {}
         override suspend fun updateRemark(id: Long, newRemark: String) {}
         override suspend fun setFavorite(id: Long, favorite: Boolean) {}
         override suspend fun setEnabled(id: Long, enabled: Boolean) {}

@@ -38,7 +38,7 @@ interface ProxyConfigDao {
     suspend fun getAllNormalizedHashes(): List<String>
 
     @Query("SELECT * FROM proxy_configs WHERE isEnabled = 1 AND lastTestedAtMs IS NULL ORDER BY discoveredAtMs DESC")
-    suspend fun getUntestedEnabled(): List<ProxyConfigEntity> = emptyList()
+    suspend fun getUntestedEnabled(): List<ProxyConfigEntity>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIgnore(configs: List<ProxyConfigEntity>): List<Long>
@@ -97,17 +97,7 @@ interface ProxyConfigDao {
         consecutiveFailures: Int,
         lastCountedFailureAtMs: Long?,
         healthScore: Int
-    ) {
-        updateTestMetrics(
-            id = id,
-            lastTestedAtMs = lastTestedAtMs,
-            lastLatencyMs = lastLatencyMs,
-            lastDownloadSpeedMbps = lastDownloadSpeedMbps,
-            consecutiveFailures = consecutiveFailures,
-            lastCountedFailureAtMs = lastCountedFailureAtMs,
-            healthScore = healthScore
-        )
-    }
+    )
 
     @Query(
         """
@@ -123,8 +113,7 @@ interface ProxyConfigDao {
         id: Long,
         hostCountryCode: String?,
         hostCountryFlag: String?
-    ) {
-    }
+    )
 
     @Query("UPDATE proxy_configs SET remark = :newRemark WHERE id = :id")
     suspend fun updateRemark(id: Long, newRemark: String)
@@ -161,7 +150,7 @@ interface ConfigSourceDao {
     suspend fun getEnabledSources(): List<ConfigSourceEntity>
 
     @Query("SELECT * FROM config_sources ORDER BY createdAtMs DESC")
-    suspend fun getAllSources(): List<ConfigSourceEntity> = getEnabledSources()
+    suspend fun getAllSources(): List<ConfigSourceEntity>
 
     @Query("SELECT * FROM config_sources WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): ConfigSourceEntity?
@@ -213,7 +202,7 @@ interface ConfigSourceDao {
     )
 
     @Query("UPDATE config_sources SET isBuiltIn = :isBuiltIn, builtInGroup = :builtInGroup WHERE location = :location")
-    suspend fun markBuiltInMetadata(location: String, isBuiltIn: Boolean, builtInGroup: String?) {}
+    suspend fun markBuiltInMetadata(location: String, isBuiltIn: Boolean, builtInGroup: String?)
 
     @Query("DELETE FROM config_sources WHERE id = :id")
     suspend fun deleteById(id: Long)
