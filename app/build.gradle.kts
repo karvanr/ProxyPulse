@@ -49,12 +49,6 @@ android {
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
-      // AI Studio's Streaming Emulator uses x86_64. Keep the standard app-debug.apk output
-      // while packaging only the native ABI required by that emulator.
-      ndk {
-        abiFilters.clear()
-        abiFilters.add("x86_64")
-      }
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
